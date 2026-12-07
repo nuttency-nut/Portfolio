@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
@@ -17,7 +17,7 @@ export async function serveDebt(req, res, preview = false) {
   const route = types[pathname];
   if (!route || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
   try {
-    const body = await readFile(join(root, ...(preview ? ['dist'] : []), route[0]));
+    const body = await readFile(join(preview ? resolve(root, '../../dist/_debt') : root, route[0]));
     res.writeHead(200, { 'Content-Type': route[1], 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
     res.end(req.method === 'HEAD' ? undefined : body);
   } catch { res.writeHead(500).end('Unable to load app'); }

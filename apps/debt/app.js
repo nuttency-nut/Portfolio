@@ -180,13 +180,16 @@ function onboarding() {
   return `<section class="panel onboarding">${icon('cards')}<h1>Kế hoạch trả nợ</h1>${storageBroken ? '<p class="negative">Dữ liệu đã lưu không đọc được.</p>' : ''}<div class="actions"><button class="button" data-import>${icon('upload')}Nạp kế hoạch của em</button><button class="button secondary" data-settings>Tự thiết lập 4 thẻ</button></div></section>`;
 }
 function render({ resetScroll = false } = {}) {
+  const unlocked = mode === 'local' || (mode === 'cloud' && user);
+  document.title = unlocked ? 'Sổ trả nợ · Anh Duy' : 'Admin · Anh Duy';
+  document.querySelector('[data-brand-name]').textContent = unlocked ? 'Sổ trả nợ' : 'Admin';
   const ready = mode === 'local' || (mode === 'cloud' && user && !pendingMigration);
   document.querySelector('.settings-trigger').hidden = !ready;
   document.querySelector('[data-logout]').hidden = !(mode === 'cloud' && user);
   if (mode === 'loading') { view.innerHTML = '<p class="connection-state" role="status">Đang tải…</p>'; return; }
   if (mode === 'error') { view.innerHTML = `<section class="panel onboarding"><h1>Chưa kết nối được</h1><p class="negative" role="alert">${esc(bootError)}</p><button class="button" data-retry>Thử lại</button></section>`; return; }
   if (mode === 'cloud' && !user) {
-    view.innerHTML = '<section class="panel auth-panel"><h1>Đăng nhập</h1><form id="login-form"><label>Email<input name="email" type="email" autocomplete="username" required maxlength="254" /></label><label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required maxlength="1024" /></label><p id="login-error" class="inline-error" role="alert" hidden></p><button class="button" type="submit">Đăng nhập</button></form></section>';
+    view.innerHTML = '<section class="panel auth-panel"><h1>Đăng nhập Admin</h1><form id="login-form"><label>Email<input name="email" type="email" autocomplete="username" required maxlength="254" /></label><label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required maxlength="1024" /></label><p id="login-error" class="inline-error" role="alert" hidden></p><button class="button" type="submit">Đăng nhập</button></form></section>';
     return;
   }
   if (pendingMigration) {

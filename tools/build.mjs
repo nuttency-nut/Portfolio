@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildDebt } from '../apps/debt/build.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = resolve(root, 'dist');
@@ -17,4 +18,5 @@ for (const page of pages) {
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, page.html);
 }
-console.log(`Built ${routes.length} pages in dist/. Hobby is available at /hobby/.`);
+await buildDebt(join(output, '_debt'));
+console.log(`Built ${routes.length} portfolio pages and debt app in dist/. One deployment serves both domains.`);

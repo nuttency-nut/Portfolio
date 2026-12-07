@@ -29,7 +29,7 @@ const reload = '<script>const updates=new EventSource("/__dev_events");updates.o
 const server = createServer(async (request, response) => {
   try {
     const hostname = new URL(`http://${request.headers.host || 'localhost'}`).hostname.toLowerCase().replace(/\.$/, '');
-    if (hostname === 'td.localhost') { await serveDebt(request, response, preview); return; }
+    if (hostname === 'td.localhost' || hostname === 'td.anhduy.info') { await serveDebt(request, response, preview); return; }
     const url = new URL(request.url, 'http://localhost');
     const pathname = decodeURIComponent(url.pathname);
     if (pathname === '/api/contact') { await contact(request, response); return; }

@@ -4,6 +4,41 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/contact.js": { "maxDuration": 15 }
-  }
+    "api/contact.js": { "maxDuration": 15 },
+    "api/debt.js": { "maxDuration": 60 }
+  },
+  "routes": [
+    {
+      "src": "^/api/debt(?:\\.js)?/?$",
+      "has": [{ "type": "host", "value": { "eq": "td.anhduy.info" } }],
+      "dest": "/api/debt"
+    },
+    { "src": "^/api/debt(?:\\.js)?(?:/.*)?$", "status": 404 },
+    {
+      "src": "^/$",
+      "has": [{ "type": "host", "value": { "eq": "td.anhduy.info" } }],
+      "dest": "/_debt/index.html",
+      "headers": { "X-Robots-Tag": "noindex, nofollow, noarchive", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" }
+    },
+    {
+      "src": "^/(app\\.js|cloud\\.js|model\\.js|style\\.css|icon\\.svg|robots\\.txt)$",
+      "has": [{ "type": "host", "value": { "eq": "td.anhduy.info" } }],
+      "dest": "/_debt/$1",
+      "headers": { "X-Robots-Tag": "noindex, nofollow, noarchive", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" }
+    },
+    {
+      "src": "^/assets/banks/(tpbank\\.png|uob\\.svg|lio\\.svg|msb\\.svg)$",
+      "has": [{ "type": "host", "value": { "eq": "td.anhduy.info" } }],
+      "dest": "/_debt/assets/banks/$1",
+      "headers": { "X-Robots-Tag": "noindex, nofollow, noarchive", "X-Content-Type-Options": "nosniff" }
+    },
+    {
+      "src": "^/.*$",
+      "has": [{ "type": "host", "value": { "eq": "td.anhduy.info" } }],
+      "status": 404,
+      "headers": { "X-Robots-Tag": "noindex, nofollow, noarchive" }
+    },
+    { "src": "^/_debt(?:/.*)?$", "status": 404 },
+    { "handle": "filesystem" }
+  ]
 }

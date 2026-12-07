@@ -2,7 +2,7 @@
 
 Website HTML/CSS/JavaScript. HTML nguồn nằm trong `pages/`; bản xuất để đăng hosting nằm trong `dist/`. Dùng Node.js 22.x, không cần cài dependency hay React.
 
-App quản lý trả nợ độc lập cho **td.anhduy.info** nằm trong [`apps/debt/`](apps/debt/README.md). Chạy `npm run dev` để mở portfolio ở `http://localhost:4173/` và app trả nợ ở `http://td.localhost:4173/`. Lệnh `npm run dev:debt` vẫn mở riêng app ở `http://localhost:4187/`; build riêng bằng `npm run build:debt`.
+App quản lý trả nợ cho **td.anhduy.info** có source riêng trong [`apps/debt/`](apps/debt/README.md), dùng chung **một Vercel project / Production** với portfolio. `npm run build` xuất cả hai; hostname quyết định giao diện. Domain chính luôn công khai, chỉ `td.anhduy.info` dùng đăng nhập. Chạy `npm run dev` để mở portfolio ở `http://localhost:4173/` và app ở `http://td.localhost:4173/`. `npm run dev:debt` và `npm run build:debt` chỉ giữ để kiểm tra app riêng.
 
 ## Chạy để chỉnh sửa
 
@@ -54,6 +54,8 @@ Preview tại `http://localhost:4174/`. Chạy lại build khi nội dung nguồ
 ### Vercel
 
 File `vercel.json` ở gốc dự án đã cấu hình Framework Preset là Other, Build Command là `npm run build` và Output Directory là `dist`. Root Directory trên Vercel để ở gốc repository, nơi có `package.json` và `vercel.json`.
+
+Gắn cả `anhduy.info`, `www.anhduy.info`, `td.anhduy.info` vào cùng project portfolio và Production. Các biến Supabase cũng đặt trong project này; xem [hướng dẫn](apps/debt/SUPABASE_SETUP.md). Route theo hostname phục vụ app từ `dist/_debt/`, còn API `api/debt.js` chặn truy cập từ domain portfolio. Không cần project `debt` riêng.
 
 Đẩy các file cấu hình này lên GitHub để Vercel dùng trong lần deploy tiếp theo. Không cần đưa `dist/` vào Git; Vercel tạo thư mục này trong quá trình build. Node.js được cố định ở dòng 22.x trong `package.json`.
 

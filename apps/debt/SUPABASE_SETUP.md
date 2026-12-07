@@ -2,6 +2,15 @@
 
 Code đã hỗ trợ đăng nhập email/mật khẩu, lưu kế hoạch và thực trả lên Supabase, chuyển dữ liệu local và kiểm tra xung đột khi hai thiết bị cùng sửa. Chưa tạo tài nguyên hoặc kết nối vào project Supabase thật của em.
 
+Phạm vi đăng nhập được tách riêng:
+
+| Domain | Vercel project / Root Directory | Đăng nhập |
+| --- | --- | --- |
+| `anhduy.info` và `www.anhduy.info` | Portfolio / thư mục gốc repository | Không, mọi trang portfolio vẫn công khai |
+| `td.anhduy.info` | Cùng project Portfolio / thư mục gốc repository | Có, dùng tài khoản Supabase |
+
+Chỉ dùng **một Vercel project, một Production deployment** cho cả hai. `vercel.json` ở thư mục gốc phân luồng theo hostname trước khi tìm file: domain chính mở portfolio, `td.anhduy.info` mở app trả nợ. API trả nợ cũng chỉ cho phép hostname `td.anhduy.info`. Không thêm đăng nhập cho các trang portfolio.
+
 ## 1. Chuẩn bị database
 
 Mở đúng project Supabase của em → **SQL Editor → New query**. Dán toàn bộ nội dung file [001_debt_plans.sql](supabase/migrations/001_debt_plans.sql), rồi **Run**.
@@ -42,21 +51,29 @@ Không dùng `sb_secret_` hoặc `service_role`. Các giá trị trên chỉ đ�
 
 ## 4. Cấu hình Vercel
 
-Mở **Vercel project của app trả nợ** (project gắn `td.anhduy.info`). Giữ cấu hình:
+Mở **project `portfolio-trananhquoc`** đang dùng cho portfolio. Dùng cấu hình:
 
 | Mục | Giá trị |
 | --- | --- |
-| Root Directory | `apps/debt` |
+| Root Directory | Thư mục gốc repository — để trống, không chọn `apps/debt` |
 | Framework Preset | Other |
 | Build Command | `npm run build` |
 | Output Directory | `dist` |
 | Node.js | 22.x |
 
-API `/api/debt` nằm trong `apps/debt/api/debt.js`. Vercel nhận API này từ thư mục `api` của project; không cần chép API vào `dist`. [Tài liệu Vercel Functions](https://vercel.com/docs/functions/runtimes/node-js).
+`npm run build` xuất cả portfolio và app trả nợ vào cùng `dist/`. Các file app nằm ở `dist/_debt/`, nhưng đường dẫn nội bộ này không được mở trực tiếp trên domain portfolio. Vercel dùng route theo hostname để phục vụ app ở gốc `https://td.anhduy.info/`. [Tài liệu route theo điều kiện](https://vercel.com/docs/project-configuration/vercel-json).
 
-Vào **Settings → Environment Variables**, thêm đủ ba biến ở bước 3 cho **Production**. Nếu muốn thử trên URL Preview, cấu hình riêng cho Preview; Preview dùng cùng project Supabase sẽ đọc/ghi cùng dữ liệu đó. Sau khi push code và thêm biến, chọn **Redeploy** để deployment mới nhận cấu hình. Không đổi project portfolio đang gắn `anhduy.info`. [Tài liệu biến môi trường Vercel](https://vercel.com/docs/environment-variables/managing-environment-variables).
+API `/api/debt` có entry point `api/debt.js` tại gốc repository, gọi logic trong `apps/debt/api/debt.js`. Vercel build API riêng; không cần chép API vào `dist`. API liên hệ `/api/contact` của portfolio vẫn giữ nguyên. [Tài liệu Vercel Functions](https://vercel.com/docs/functions/runtimes/node-js).
+
+Vào **Settings → Environment Variables của chính project `portfolio-trananhquoc`**, thêm đủ ba biến ở bước 3 cho **Production**. Nếu trước đây đã điền ở project `debt`, copy cùng các giá trị sang đây. Giữ nguyên các biến Zalo/form đang có. Sau khi push code và thêm biến, chọn **Redeploy** để deployment mới nhận cấu hình. [Tài liệu biến môi trường Vercel](https://vercel.com/docs/environment-variables/managing-environment-variables).
+
+Trong **Settings → Domains** của project `portfolio-trananhquoc`, gắn cả `anhduy.info`, `www.anhduy.info` và `td.anhduy.info` vào Production. `td.anhduy.info` phải kết nối trực tiếp, không đặt Redirect sang domain chính. Nếu subdomain đang thuộc project `debt`, chuyển sang project portfolio; bản ghi CNAME dùng đúng giá trị Vercel yêu cầu cho project portfolio. Nếu đã gắn ở project portfolio thì giữ nguyên. [Tài liệu domain](https://vercel.com/docs/domains/working-with-domains/add-a-domain).
+
+Project `debt` cũ không còn cần để deploy. Sau khi kiểm tra Production mới, ngắt liên kết Git hoặc xóa project `debt` trong Vercel để mỗi lần push chỉ build một project. Việc đổi project deploy không chuyển/xóa dữ liệu trong Supabase; dùng cùng URL/key/tài khoản để giữ nguyên dữ liệu cloud.
 
 Khi mở `https://td.anhduy.info/`, app phải hiện **Đăng nhập**. Chưa đăng nhập thì không hiển thị bảng tài chính. Bản Vercel thiếu biến sẽ báo chưa cấu hình, không âm thầm quay về chế độ local.
+
+Khi mở `https://anhduy.info/` và các trang Project/About/Hobby, portfolio vẫn công khai. URL mặc định `*.vercel.app` của project cũng mở portfolio; muốn kiểm tra app trả nợ thì dùng `td.anhduy.info` hoặc `td.localhost` tại máy.
 
 ## 5. Chuyển dữ liệu cũ
 
@@ -101,7 +118,7 @@ Mọi thay đổi trong app tự lưu lên cloud khi xác nhận thành công. T
 | Chưa tải/lưu được dữ liệu | Đã Run SQL, bảng đúng schema `public`, Data API cho phép schema này, project Supabase đang hoạt động |
 | Dữ liệu đã thay đổi trên thiết bị khác | Giữ lại số chưa lưu nếu cần rồi reload để lấy bản mới; app không tự ghi đè |
 | Local vẫn không có đăng nhập | Kiểm tra `apps/debt/.env.local`, khởi động lại server; local không có ba biến sẽ giữ chế độ local cũ |
-| Trang/API 404 trên Vercel | Root Directory phải là `apps/debt`; deploy cả source, không upload riêng thư mục `dist` |
+| Trang/API 404 trên Vercel | Root Directory phải là gốc repository; deploy cả source và `vercel.json` ở gốc, không upload riêng `dist`; gắn `td.anhduy.info` vào cùng project |
 
 Cookie phiên đăng nhập là HttpOnly, SameSite=Strict và Secure trên Vercel; token không lưu trong localStorage. Không có service key trong app. Đặt lại dữ liệu trong chế độ cloud sẽ đặt lại kế hoạch trên Supabase sau xác nhận, không chỉ trên thiết bị đang dùng. Đây không thay thế việc sao lưu database trong Supabase.
 

@@ -1,6 +1,6 @@
 # Sổ trả nợ — td.anhduy.info
 
-App độc lập, không đổi route hoặc bản build portfolio. Giao diện quản trị tham khảo Bloomé CRM: hệ màu đen trắng, số tiền dùng xanh lá/đỏ theo trạng thái, một bảng theo tháng/kỳ, hover mở 4 thẻ, nhập trực tiếp số thực trả và lãi; cài đặt là popup chia tab, không cuộn dọc. Phạm vi hiện tại: thẻ tín dụng, kế hoạch, thực trả, sao lưu; chưa làm phần ăn uống.
+App có source riêng, dùng chung một bản build/Production với portfolio. Domain chính mở portfolio công khai; subdomain `td.anhduy.info` mở app trả nợ có đăng nhập. Giao diện quản trị tham khảo Bloomé CRM: hệ màu đen trắng, số tiền dùng xanh lá/đỏ theo trạng thái, một bảng theo tháng/kỳ, hover mở 4 thẻ, nhập trực tiếp số thực trả và lãi; cài đặt là popup chia tab, không cuộn dọc. Phạm vi hiện tại: thẻ tín dụng, kế hoạch, thực trả; chưa làm phần ăn uống.
 
 **Thiết lập cloud:** xem [SUPABASE_SETUP.md](SUPABASE_SETUP.md) để tạo bảng/RLS, tài khoản, ba biến môi trường Vercel và chuyển dữ liệu cũ. App dùng Supabase Auth và API `/api/debt` trên Vercel; không cần service key.
 
@@ -22,11 +22,11 @@ Chỉ trên localhost khi chưa điền biến Supabase, app giữ cách lưu lo
 
 ## Đưa lên subdomain
 
-Tạo **Vercel project riêng**, dùng cùng GitHub repository nhưng đặt **Root Directory = apps/debt**, Framework Preset = Other. `vercel.json` trong thư mục này dùng `npm run build`, output `dist`. Không đổi Root Directory hay domain của Vercel project portfolio hiện tại.
+Chỉ dùng **project portfolio hiện tại**, Root Directory là gốc repository, Framework Preset = Other, build `npm run build`, output `dist`. `vercel.json` ở gốc phân luồng theo hostname; không tạo project riêng cho app trả nợ.
 
-Trong project mới thêm domain **td.anhduy.info**. Nếu DNS đang được Vercel quản lý, làm theo trạng thái Domain của Vercel; nếu dùng nhà cung cấp DNS khác, tạo CNAME tên `td` tới đúng giá trị Vercel cung cấp. Chưa tự cấu hình DNS/deploy từ phiên làm việc này.
+Trong cùng project gắn `anhduy.info`, `www.anhduy.info` và `td.anhduy.info` vào Production; không redirect subdomain trả nợ về domain chính. Thêm ba biến Supabase vào chính project này và giữ nguyên biến Zalo. Nếu DNS bên ngoài Vercel, tạo CNAME `td` tới giá trị Vercel cung cấp cho project portfolio. Chưa tự cấu hình DNS/deploy từ phiên làm việc này.
 
-Build tại máy: `npm run build:debt`. Chỉ 7 file giao diện/logic và 4 logo ngân hàng trong `assets/banks/` được đưa vào `apps/debt/dist/`; script serve, SQL, README, biến môi trường, đặc tả và dữ liệu riêng không được copy. Vercel dựng API từ `apps/debt/api/debt.js` riêng. Portfolio vẫn dùng `npm run build` như trước.
+Build Production tại máy: `npm run build` xuất cả 8 trang portfolio và các file app vào `dist/_debt/`. Chỉ 7 file giao diện/logic và 4 logo được copy cho app; SQL, biến môi trường, tài liệu và dữ liệu riêng không được copy. API entry point `api/debt.js` gọi logic bên trong app và chặn host ngoài subdomain. `npm run build:debt` chỉ giữ để kiểm tra app riêng ở `apps/debt/dist/`, không phải cấu hình deploy thứ hai.
 
 ## Bảng và quy tắc tính
 

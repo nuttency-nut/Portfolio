@@ -8,7 +8,8 @@ for (const route of routes) {
   const response = await fetch(origin + route.url);
   assert.equal(response.status, 200, route.url);
   assert.ok(response.headers.get('content-type').startsWith('text/html'));
-  await response.arrayBuffer();
+  const html = await response.text();
+  assert.ok(!html.includes('id="login-form"') && !html.includes('/api/debt') && !html.includes('./cloud.js'), `Portfolio route ${route.url} stays public and independent of debt authentication`);
 }
 const redirect = await fetch(origin + '/hobby', { redirect: 'manual' });
 assert.equal(redirect.status, 302);
@@ -33,8 +34,8 @@ console.log('PASS: eight routes, /hobby canonical URL, old route absent, source 
 
 const debtHost = `td.localhost:${new URL(origin).port || '80'}`;
 // Node fetch can ignore a custom Host header; use HTTP directly to test virtual hosts.
-const debtFetch = path => new Promise((resolve, reject) => {
-  const request = httpRequest(origin + path, { headers: { Host: debtHost } }, response => {
+const hostFetch = (host, path) => new Promise((resolve, reject) => {
+  const request = httpRequest(origin + path, { headers: { Host: host } }, response => {
     const chunks = [];
     response.on('data', chunk => chunks.push(chunk));
     response.on('end', () => resolve(new Response(Buffer.concat(chunks), { status: response.statusCode, headers: response.headers })));
@@ -43,6 +44,7 @@ const debtFetch = path => new Promise((resolve, reject) => {
   request.on('error', reject);
   request.end();
 });
+const debtFetch = path => hostFetch(debtHost, path);
 const debt = await debtFetch('/');
 assert.equal(debt.status, 200);
 assert.ok((await debt.text()).includes('id="settings-dialog"'), 'Debt host must return the debt app document');
@@ -58,4 +60,18 @@ for (const path of ['/.env.local', '/.env.example', '/api/debt.js', '/supabase/m
   await response.arrayBuffer();
 }
 assert.equal((await fetch(origin + '/app.js')).status, 404, 'Debt app assets do not override portfolio routes');
+assert.equal((await fetch(origin + '/api/debt?action=session')).status, 404, 'Debt authentication is not mounted on the portfolio host');
 console.log('PASS: td.localhost routes only the debt app on the shared port, with a private-file allowlist and independent portfolio paths.');
+for (const host of ['anhduy.info', 'www.anhduy.info']) {
+  const response = await hostFetch(host, '/');
+  assert.equal(response.status, 200);
+  assert.ok(!(await response.text()).includes('id="settings-dialog"'), 'Primary domain stays public portfolio');
+  for (const path of ['/api/debt?action=state', '/_debt/index.html', '/_debt/cloud.js']) assert.equal((await hostFetch(host, path)).status, 404);
+}
+const productionDebt = await hostFetch('td.anhduy.info', '/');
+assert.equal(productionDebt.status, 200);
+assert.ok((await productionDebt.text()).includes('id="settings-dialog"'));
+assert.equal((await hostFetch('td.anhduy.info', '/assets/banks/uob.svg')).status, 200);
+assert.equal((await hostFetch('td.anhduy.info', '/Project/')).status, 404);
+assert.equal((await hostFetch('td.anhduy.info', '/api/contact')).status, 404);
+console.log('PASS: one server/build handles production Host names separately without exposing debt API or internal paths on the public portfolio.');
