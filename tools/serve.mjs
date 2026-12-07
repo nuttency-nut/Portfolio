@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import contact from '../api/contact.js';
+import { serveDebt } from '../apps/debt/server.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const preview = process.argv.includes('--preview');
@@ -27,6 +28,8 @@ const reload = '<script>const updates=new EventSource("/__dev_events");updates.o
 
 const server = createServer(async (request, response) => {
   try {
+    const hostname = new URL(`http://${request.headers.host || 'localhost'}`).hostname.toLowerCase().replace(/\.$/, '');
+    if (hostname === 'td.localhost') { await serveDebt(request, response, preview); return; }
     const url = new URL(request.url, 'http://localhost');
     const pathname = decodeURIComponent(url.pathname);
     if (pathname === '/api/contact') { await contact(request, response); return; }
@@ -79,4 +82,4 @@ if (liveReload) {
     });
   }
 }
-server.listen(port, '127.0.0.1', () => console.log(`${preview ? 'Preview' : 'Development'}: http://localhost:${port}/ — Hobby: /hobby/`));
+server.listen(port, '127.0.0.1', () => console.log(`${preview ? 'Preview' : 'Development'}: http://localhost:${port}/ — Debt app: http://td.localhost:${port}/`));

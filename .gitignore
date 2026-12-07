@@ -18,3 +18,10 @@ Thumbs.db
 test-results/
 playwright-report/
 *.log
+/apps/debt/dist/
+/private/
+/debt-food-app-spec-2027.md
+
+# Debt app server credentials
+/apps/debt/.env*
+!/apps/debt/.env.example

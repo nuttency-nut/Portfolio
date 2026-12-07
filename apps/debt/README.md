@@ -1,0 +1,47 @@
+# Sổ trả nợ — td.anhduy.info
+
+App độc lập, không đổi route hoặc bản build portfolio. Giao diện quản trị tham khảo Bloomé CRM: hệ màu đen trắng, số tiền dùng xanh lá/đỏ theo trạng thái, một bảng theo tháng/kỳ, hover mở 4 thẻ, nhập trực tiếp số thực trả và lãi; cài đặt là popup chia tab, không cuộn dọc. Phạm vi hiện tại: thẻ tín dụng, kế hoạch, thực trả, sao lưu; chưa làm phần ăn uống.
+
+**Thiết lập cloud:** xem [SUPABASE_SETUP.md](SUPABASE_SETUP.md) để tạo bảng/RLS, tài khoản, ba biến môi trường Vercel và chuyển dữ liệu cũ. App dùng Supabase Auth và API `/api/debt` trên Vercel; không cần service key.
+
+## Chạy và nạp dữ liệu
+
+Từ thư mục Portfolio:
+
+```powershell
+npm run dev
+```
+
+Mở `http://td.localhost:4173/`; cùng server này, `http://localhost:4173/` vẫn mở portfolio. Lệnh `npm run dev:debt` vẫn dùng được nếu muốn server độc lập ở `http://localhost:4187/`.
+
+Chọn **Nạp kế hoạch của em**, chọn `D:\LearningSpace\Portfolio\private\debt-initial.json`. File này được khởi tạo từ đặc tả của em và bị Git bỏ qua; không nằm trong web deploy. Không có khoản thanh toán giả. Nếu không dùng file, chọn Tự thiết lập 4 thẻ và điền số dư.
+
+Khi đã cấu hình Supabase, cần đăng nhập và dữ liệu được lưu theo tài khoản. Thiết bị khác tải bản mới khi mở/reload; chưa dùng Realtime hoặc lưu offline. Lần đầu có thể chuyển bản local lên cloud bằng nút xác nhận; không tự ghi đè cloud bằng dữ liệu cũ. LocalStorage cũ giữ nguyên làm bản dự phòng. API kiểm tra revision để chặn ghi đè từ thiết bị đang giữ bản cũ, và dùng cookie HttpOnly cho phiên đăng nhập. Không có liên kết ngân hàng, không chứa số thẻ đầy đủ.
+
+Chỉ trên localhost khi chưa điền biến Supabase, app giữ cách lưu localStorage cũ. Khi đó mỗi trình duyệt/origin có dữ liệu riêng, xóa dữ liệu trình duyệt sẽ mất bản chưa sao lưu. Bản deploy/public host thiếu cấu hình sẽ báo lỗi thay vì tự mở chế độ local. Màn hình chính vẫn không có các nút sao lưu/nhập/CSV; bản JSON cũ có thể nạp ở màn hình khởi tạo.
+
+## Đưa lên subdomain
+
+Tạo **Vercel project riêng**, dùng cùng GitHub repository nhưng đặt **Root Directory = apps/debt**, Framework Preset = Other. `vercel.json` trong thư mục này dùng `npm run build`, output `dist`. Không đổi Root Directory hay domain của Vercel project portfolio hiện tại.
+
+Trong project mới thêm domain **td.anhduy.info**. Nếu DNS đang được Vercel quản lý, làm theo trạng thái Domain của Vercel; nếu dùng nhà cung cấp DNS khác, tạo CNAME tên `td` tới đúng giá trị Vercel cung cấp. Chưa tự cấu hình DNS/deploy từ phiên làm việc này.
+
+Build tại máy: `npm run build:debt`. Chỉ 7 file giao diện/logic và 4 logo ngân hàng trong `assets/banks/` được đưa vào `apps/debt/dist/`; script serve, SQL, README, biến môi trường, đặc tả và dữ liệu riêng không được copy. Vercel dựng API từ `apps/debt/api/debt.js` riêng. Portfolio vẫn dùng `npm run build` như trước.
+
+## Bảng và quy tắc tính
+
+- Bảng tổng có sáu cột: tháng MM/YYYY, số kỳ từ 1, đầu kỳ, lãi, khoản trả và cuối kỳ. Hover để mở bốn thẻ; bấm mũi tên để giữ mở hoặc dùng trên điện thoại. Hàng tổng chỉ xem; bấm ô ở hàng chi tiết để sửa đúng một thẻ. Bấm ra ngoài tự lưu số đã thay đổi; nếu chưa thay đổi thì hủy mà không ghi dữ liệu. Enter để ghi, Escape để bỏ thay đổi. Không có thanh nút Hủy/Lưu cho ô tiền.
+- Đầu kỳ 1 lấy từ số dư của từng thẻ trong Cài đặt → tab ngân hàng → Thông tin. Các kỳ sau lấy đúng cuối kỳ thực tế của kỳ trước. Cuối kỳ = max(0, đầu kỳ + lãi hiệu lực − khoản thực trả). Không tự coi kế hoạch là khoản đã thanh toán, kể cả ở kỳ tương lai. Số liệu tương lai là phép nối tiếp từ các số đã nhập, không phải giả định tự trả đủ kế hoạch.
+- Cột Lãi có số thực tế và dòng kế hoạch cho từng thẻ lẫn tổng kỳ. Lãi kế hoạch làm tròn từng thẻ/tháng, tính từ dư nợ kế hoạch và lãi suất gốc; lãi năm quy đổi /12. Lãi thực tế mặc định bằng đúng lãi kế hoạch của kỳ đó. Sửa tay chỉ thay lãi thực tế của đúng thẻ/kỳ; nút khôi phục trả về lãi kế hoạch. Đầu kỳ thực tế vẫn nối từ cuối kỳ trước, nhưng thay đổi số thực trả không tự thay lãi kế hoạch mặc định. Đổi ngân sách tính lại lãi kế hoạch và các ô lãi chưa sửa; lãi đã sửa tay (kể cả 0) giữ nguyên.
+- Ngân sách trả mỗi tháng chỉnh được trong Cài đặt → Chung; 7.000.000 chỉ là giá trị mặc định. Lưu ngân sách mới tự tính lại phân bổ và kỳ tất toán, không cần chọn “Chốt lại kế hoạch gốc”. Trả đủ tối thiểu cho cả bốn thẻ trước, sau đó dồn phần dư theo ưu tiên 1 → 4; không phân bổ quá gốc+lãi. Kỳ tất toán chỉ trả số còn lại. Nếu tổng tối thiểu vượt ngân sách, bảng báo thiếu tiền; phần phân bổ thiếu được chia theo tỷ trọng tối thiểu, không giả định đã đáp ứng đủ hay chi vượt ngân sách.
+- Trong bảng, số thực tế là dòng chính, kế hoạch và % chênh lệch là dòng nhỏ. Mũi tên cùng phần trăm màu đen đứng trước chữ “Kế hoạch”, áp dụng cả khoản trả, lãi và cuối kỳ. Phần trăm = (thực tế − kế hoạch) / kế hoạch × 100, làm tròn một chữ số thập phân. Kế hoạch bằng 0 hiển thị “—”, không chia cho 0; tooltip vẫn giữ số tiền chênh lệch. Kỳ tương lai chưa nhập dữ liệu chỉ hiển thị mốc kế hoạch.
+- Đổi ngân sách tự cập nhật kế hoạch; các số thực trả, lãi đã sửa, số dư và quy tắc thẻ của bản gốc vẫn được giữ. Muốn lập lại toàn bộ mốc so sánh theo thông tin thẻ mới, chọn “Chốt lại kế hoạch gốc khi lưu” và xác nhận. Cài đặt chia tab Chung/4 ngân hàng; từng ngân hàng chia Thông tin và Lãi & thanh toán. Chuyển tab vẫn giữ các giá trị chưa lưu.
+- Dữ liệu vẫn dùng version 1; key local cũ là `td-debt:v1` để chuyển bản cũ. Các trường bổ sung: `baseline` (settings/cards gốc), `actualOverrides` và `interestOverrides` (month/cardId/amount). Bản v1 chưa có các trường này được bổ sung khi đọc; lần lưu tiếp theo ghi cấu trúc đầy đủ. Cloud lưu payload này trong `debt_plans.data` theo user, với `revision` riêng. Không xóa dữ liệu cũ khi nâng cấp.
+- Các giao dịch cũ trong `payments` được cộng theo tháng. Sửa số tổng thực trả sẽ ghi `actualOverrides` cho thẻ/kỳ tương ứng; các giao dịch gốc vẫn giữ nguyên trong bản sao lưu. Số 0 nhập rõ ràng cũng là một điều chỉnh hợp lệ. Dữ liệu lưu gồm số thực trả hiệu lực và mốc gốc.
+- Bảng kết thúc đúng kỳ tất toán của kế hoạch theo ngân sách đang cài đặt; không kéo dài theo ngày hiện tại hoặc theo khoản thực trả. Bản ghi ngoài khoảng kỳ vẫn được giữ trong dữ liệu lưu, không bị xóa. Giới hạn tính 600 kỳ; nếu chưa tất toán trong giới hạn này sẽ có thông báo. Khoản trả vượt dư nợ được giữ trong số thực trả, cuối kỳ về 0; không tự chuyển dư sang thẻ khác. Lãi theo tháng chưa mô phỏng phí/giao dịch mới/lãi theo ngày của sao kê.
+
+Kiểm tra: `node tests/unit/debt-model.mjs`, `node tests/unit/debt-cloud-api.mjs`, `node tests/browser/debt-browser.mjs` và `node tests/browser/debt-cloud-browser.mjs` (cấu hình Playwright theo `tests/README.md`). Test dùng dữ liệu/dịch vụ giả lập, không gửi dữ liệu thật ra ngoài.
+
+Ô tiền dùng định dạng hàng nghìn `1.234` ngay khi nhập, nhưng JSON vẫn lưu số nguyên `1234`. Số 0 tự trống khi focus và trở lại khi rời ô nếu chưa thay đổi. Popup đóng bằng nút, Escape hoặc bấm ngoài; các thay đổi chưa lưu được bỏ qua. Icon đặt lại vẫn yêu cầu xác nhận trước khi xóa dữ liệu.
+
+Hover có chờ mở 110ms, chờ thu 220ms và chuyển động chiều cao/độ mờ 500ms, lệch nhẹ giữa các hàng. Quay lại trong lúc thu sẽ hủy đóng. Sửa ô không tự ghim tháng; nhập xong bằng Enter hoặc bấm ngoài rồi rời chuột sẽ thu lại. Mũi tên tháng vẫn ghim thủ công cho thao tác chạm/bàn phím. Reduced motion mở/đóng ngay.

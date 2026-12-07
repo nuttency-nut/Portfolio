@@ -8,6 +8,8 @@ Chạy lệnh từ thư mục gốc. Mở dev bằng `npm run dev` tại `http:/
 python tools/check_paths.py
 python tests/unit/project-image-folders.py
 node tests/unit/build.mjs
+node tests/unit/debt-model.mjs
+node tests/unit/debt-cloud-api.mjs
 node tests/unit/contact-api.mjs
 node tests/unit/zalo-chat-id.mjs
 node tests/unit/lanyard-startup.mjs
@@ -56,6 +58,10 @@ node tests/browser/scroll-story-video-browser.mjs
 Các test gallery có thao tác thêm/xóa ảnh mẫu tạm thời và đồng bộ HTML nguồn trong `pages/projects/`, nên chạy trên dev server và chạy riêng trước khi chạy các test khác truy cập trang Project. Test `site-assets-browser` cũng chạy được trên bản xuất: `npm run build`, mở `npm run preview`, rồi đặt `PORTFOLIO_URL=http://127.0.0.1:4174/`.
 
 ## Kết quả và ảnh chụp
+
+App trả nợ chạy cùng portfolio bằng `npm run dev`: đặt `DEBT_URL=http://td.localhost:4173/` rồi chạy `node tests/browser/debt-browser.mjs`. Hoặc dùng server riêng `npm run dev:debt` tại cổng 4187 mặc định của test. Test dùng số dư tổng hợp, không gửi thông tin ngân hàng ra ngoài. `server-http.mjs` kiểm tra cả hai hostname trên cùng cổng. Kiểm tra model có thể kiểm tra thêm file riêng `private/debt-initial.json` nếu có, không in số dư ra kết quả.
+
+`debt-browser.mjs` kiểm tra luồng local, nên chạy trên server không cấu hình Supabase thật. `debt-cloud-api.mjs` giả lập Supabase Auth/REST để kiểm tra cookie, refresh, quyền email, CSRF, validation, xung đột revision và reset. `debt-cloud-browser.mjs` giả lập `/api/debt` để kiểm tra đăng nhập, chuyển bản local, hai thiết bị, lỗi lưu/retry, đăng xuất và fail-closed; đặt `DEBT_URL` trỏ tới server đang chạy. Không chạy SQL vào Supabase thật trong test tự động. Lệnh: `node tests/browser/debt-cloud-browser.mjs`.
 
 Mặc định **không chụp màn hình**. Muốn chụp trong một lượt kiểm tra:
 

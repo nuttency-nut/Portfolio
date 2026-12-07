@@ -2,6 +2,8 @@
 
 Website HTML/CSS/JavaScript. HTML nguồn nằm trong `pages/`; bản xuất để đăng hosting nằm trong `dist/`. Dùng Node.js 22.x, không cần cài dependency hay React.
 
+App quản lý trả nợ độc lập cho **td.anhduy.info** nằm trong [`apps/debt/`](apps/debt/README.md). Chạy `npm run dev` để mở portfolio ở `http://localhost:4173/` và app trả nợ ở `http://td.localhost:4173/`. Lệnh `npm run dev:debt` vẫn mở riêng app ở `http://localhost:4187/`; build riêng bằng `npm run build:debt`.
+
 ## Chạy để chỉnh sửa
 
 ```powershell

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env.local tools/serve.mjs",
     "build": "node tools/build.mjs",
+    "dev:debt": "node apps/debt/serve.mjs",
+    "build:debt": "node apps/debt/build.mjs",
     "preview": "node --env-file-if-exists=.env.local tools/serve.mjs --preview",
     "zalo:chat-id": "node --env-file-if-exists=.env.local tools/zalo/get-chat-id.mjs"
   }
