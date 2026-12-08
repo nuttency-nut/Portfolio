@@ -9,7 +9,8 @@ const icons = {
   upload: '<path d="M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5"/>',
   reset: '<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',
   trendUp: '<path d="m3 17 6-6 4 4 8-10m-7 0h7v7"/>',
-  trendDown: '<path d="m3 7 6 6 4-4 8 10m-7 0h7v-7"/>'
+  trendDown: '<path d="m3 7 6 6 4-4 8 10m-7 0h7v-7"/>',
+  loading: '<circle cx="12" cy="12" r="9" opacity=".25"/><path d="M12 3a9 9 0 0 1 9 9"/>'
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.cards}</svg>`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -300,7 +301,17 @@ function saveSettings(form) {
   const next = { ...state, settings: { startMonth: values.startMonth, monthlyBudget: parseAmount(values.monthlyBudget), salary: parseAmount(values.salary), payday: Number(values.payday) }, cards: state.cards.map(c => ({ ...c, name: values[c.id + '-name'].trim(), last4: values[c.id + '-last4'], balance: parseAmount(values[c.id + '-balance']), rateValue: Number(values[c.id + '-rateValue']), rateType: values[c.id + '-rateType'], minRate: optional(c.id + '-minRate'), fixedMinimum: parseAmount(values[c.id + '-fixedMinimum']), dueDay: optional(c.id + '-dueDay'), priority: Number(values[c.id + '-priority']), firstMinimum: optional(c.id + '-firstMinimum') })) };
   if (!hasData || values.rebase) next.baseline = captureBaseline(next);
   validateState(next);
-  const save = async () => { await commit(next); await closeDialog(settingsDialog); editing = null; render(); notify('Đã lưu cài đặt.'); };
+  const save = async () => {
+    const button = form.querySelector('button[type=submit]');
+    if (button.disabled) return;
+    button.disabled = true; button.setAttribute('aria-busy', 'true'); form.setAttribute('aria-busy', 'true');
+    button.innerHTML = `<span class="button-spinner">${icon('loading')}</span>Đang lưu…`;
+    try {
+      await commit(next); await closeDialog(settingsDialog); editing = null; render(); notify('Đã lưu cài đặt.');
+    } finally {
+      button.disabled = false; button.removeAttribute('aria-busy'); form.removeAttribute('aria-busy'); button.textContent = 'Lưu';
+    }
+  };
   if (hasData && values.rebase) confirm('Thay thế kế hoạch gốc bằng các cài đặt này?', save);
   else if (state.payments.length || state.actualOverrides?.length || state.interestOverrides?.length) confirm('Tính lại các kỳ với cài đặt mới? Giữ nguyên số thực trả và lãi đã nhập.', save);
   else return save();
@@ -399,6 +410,7 @@ document.addEventListener('submit', async event => {
   }
   if (event.target.id !== 'settings-form') return;
   event.preventDefault();
+  if (saving) return;
   try { await saveSettings(event.target); }
   catch (error) {
     const node = document.getElementById('settings-error');

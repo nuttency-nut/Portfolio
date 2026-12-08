@@ -10,6 +10,7 @@ if (existsSync(join(root, '.env.local'))) loadEnvFile(join(root, '.env.local'));
 const types = { '/': ['index.html', 'text/html; charset=utf-8'], '/style.css': ['style.css', 'text/css'], '/app.js': ['app.js', 'text/javascript'], '/model.js': ['model.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/robots.txt': ['robots.txt', 'text/plain'] };
 for (const name of ['tpbank.png', 'uob.svg', 'lio.svg', 'msb.svg']) types['/assets/banks/' + name] = ['assets/banks/' + name, name.endsWith('.png') ? 'image/png' : 'image/svg+xml'];
 types['/cloud.js'] = ['cloud.js', 'text/javascript'];
+types['/apple-touch-icon.png'] = ['apple-touch-icon.png', 'image/png'];
 
 export async function serveDebt(req, res, preview = false) {
   const pathname = new URL(req.url, 'http://localhost').pathname;

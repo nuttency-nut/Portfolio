@@ -49,7 +49,7 @@ const debt = await debtFetch('/');
 assert.equal(debt.status, 200);
 assert.ok((await debt.text()).includes('id="settings-dialog"'), 'Debt host must return the debt app document');
 assert.equal(debt.headers.get('x-robots-tag'), 'noindex, nofollow');
-for (const path of ['/app.js?v=1', '/cloud.js', '/model.js', '/style.css', '/icon.svg']) {
+for (const path of ['/app.js?v=1', '/cloud.js', '/model.js', '/style.css', '/icon.svg', '/apple-touch-icon.png?v=1']) {
   const response = await debtFetch(path);
   assert.equal(response.status, 200, path);
   await response.arrayBuffer();

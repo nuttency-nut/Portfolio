@@ -13,6 +13,21 @@ validateState(state);
 const first = allocate(state, state.cards.map(c => c.balance), 0);
 assert.deepEqual(first.rows.map(r => r.interest), [1120000, 633333, 1125000, 375000]);
 assert.deepEqual(first.rows.map(r => r.planned), [2000000, 1040000, 2500000, 1460000]);
+const twoCards = emptyState();
+twoCards.cards.forEach((card, index) => Object.assign(card, { balance: index < 2 ? 10000000 : 0, rateValue: 0, minRate: null, fixedMinimum: index < 2 ? 2000000 : 0, firstMinimum: null, priority: index + 1 }));
+for (const [budget, expected] of [[4000000, [2000000, 2000000, 0, 0]], [5000000, [3000000, 2000000, 0, 0]], [3000000, [2000000, 1000000, 0, 0]], [1000000, [1000000, 0, 0, 0]]]) {
+  twoCards.settings.monthlyBudget = budget;
+  const allocation = allocate(twoCards, twoCards.cards.map(card => card.balance), 1);
+  assert.deepEqual(allocation.rows.map(row => row.planned), expected, `Priority minimums and surplus for a budget of ${budget}`);
+  assert.equal(allocation.shortfall, Math.max(0, 4000000 - budget));
+}
+twoCards.settings.monthlyBudget = 3000000;
+[twoCards.cards[0].priority, twoCards.cards[1].priority] = [2, 1];
+assert.deepEqual(allocate(twoCards, twoCards.cards.map(card => card.balance), 1).rows.map(row => row.planned), [1000000, 2000000, 0, 0], 'A shortage follows configured priority, not card display order');
+[twoCards.cards[0].priority, twoCards.cards[1].priority] = [1, 2];
+twoCards.settings.monthlyBudget = 5000000;
+twoCards.cards[0].balance = 2500000;
+assert.deepEqual(allocate(twoCards, twoCards.cards.map(card => card.balance), 1).rows.map(row => row.planned), [2500000, 2500000, 0, 0], 'Surplus rolls to the next card without overpaying the first');
 const baseline = schedule(state, { baseline: true, today: '2027-01-05' });
 assert.ok(baseline.months.length > 0 && baseline.months.length < 50);
 assert.equal(baseline.months.at(-1).totalBalance, 0);
@@ -71,6 +86,7 @@ insufficient.baseline = { settings: insufficient.settings, cards: insufficient.c
 const shortage = originalPlan(insufficient);
 assert.equal(shortage.minimumShortfall, 5000000);
 assert.equal(shortage.months[0].totalPaid, 7000000, 'A shortage must never silently spend above the budget');
+assert.deepEqual(shortage.months[0].rows.map(row => row.planned), [0, 1000000, 3000000, 3000000], 'All four card minimums are funded in priority order when the budget is insufficient');
 const unrecorded = actualSchedule(migrated, { today: '2027-01-05' });
 assert.equal(unrecorded.months[0].totalActual, 0);
 assert.equal(unrecorded.months[0].totalBalance, 100000000 + unrecorded.months[0].totalInterest, 'Actual ledger does not silently apply planned payments');

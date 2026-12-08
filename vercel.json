@@ -21,7 +21,7 @@
       "headers": { "X-Robots-Tag": "noindex, nofollow, noarchive", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" }
     },
     {
-      "src": "^/(app\\.js|cloud\\.js|model\\.js|style\\.css|icon\\.svg|robots\\.txt)$",
+      "src": "^/(app\\.js|cloud\\.js|model\\.js|style\\.css|icon\\.svg|apple-touch-icon\\.png|robots\\.txt)$",
       "has": [{ "type": "host", "value": { "eq": "td.anhduy.info" } }],
       "dest": "/_debt/$1",
       "headers": { "X-Robots-Tag": "noindex, nofollow, noarchive", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" }

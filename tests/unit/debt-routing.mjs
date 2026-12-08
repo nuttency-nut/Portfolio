@@ -22,7 +22,7 @@ for (const host of ['anhduy.info', 'www.anhduy.info', 'portfolio-trananhquoc.ver
 }
 assert.equal(route('td.anhduy.info', '/'), '/_debt/index.html');
 assert.equal(route('td.anhduy.info', '/api/debt'), '/api/debt');
-for (const file of ['app.js', 'cloud.js', 'model.js', 'style.css', 'icon.svg', 'robots.txt']) assert.equal(route('td.anhduy.info', '/' + file), '/_debt/' + file);
+for (const file of ['app.js', 'cloud.js', 'model.js', 'style.css', 'icon.svg', 'apple-touch-icon.png', 'robots.txt']) assert.equal(route('td.anhduy.info', '/' + file), '/_debt/' + file);
 for (const file of ['tpbank.png', 'uob.svg', 'lio.svg', 'msb.svg']) assert.equal(route('td.anhduy.info', '/assets/banks/' + file), '/_debt/assets/banks/' + file);
 for (const path of ['/about/', '/Project/', '/api/contact', '/src/scripts/main.js', '/.env.local', '/_debt/index.html', '/assets/banks/missing.svg']) assert.equal(route('td.anhduy.info', path), 404);
 

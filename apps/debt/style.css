@@ -28,12 +28,17 @@ h2 { font-size: 20px; margin-bottom: 0; font-weight: 650; }
 .button:hover { background: #333; }
 .button.secondary { background: white; color: var(--ink); border-color: var(--line); }
 .button.secondary:hover { border-color: #aaa; background: #f5f5f5; }
+.button[aria-busy=true] { opacity: 1; cursor: progress; }
+.button-spinner { display: inline-flex; animation: button-spin .8s linear infinite; }
+.button-spinner .icon { width: 16px; height: 16px; }
+@keyframes button-spin { to { transform: rotate(360deg); } }
 .icon-button { display: inline-grid; place-items: center; min-width: 42px; min-height: 42px; padding: 8px; border: 0; background: transparent; color: var(--muted); border-radius: 6px; }
 .icon-button:hover { background: #eee; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .positive { color: var(--green); }
 .negative { color: var(--red); }
 .panel { border: 1px solid var(--line); border-radius: 10px; background: white; }
+.ledger-panel { overflow: hidden; }
 .ledger-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 16px; }
 .ledger-toolbar label { display: flex; align-items: center; flex-direction: row; gap: 10px; margin: 0; }
 .ledger-toolbar select { width: 110px; min-height: 40px; font-size: 13px; }
@@ -142,6 +147,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .check-label input { min-height: 20px; width: 18px; height: 18px; accent-color: var(--ink); }
 .settings-actions { display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); flex: none; }
 .settings-actions > span { flex: 1; }
+#settings-form button[type=submit] { min-width: 112px; }
 .inline-error { background: #fdf0f0; color: var(--red); font-size: 12px; padding: 9px 12px; border-radius: 5px; margin: 8px 0; }
 .onboarding { padding: 32px; max-width: 560px; margin: 8vh auto; }
 .onboarding > .icon { width: 30px; height: 30px; margin-bottom: 20px; }

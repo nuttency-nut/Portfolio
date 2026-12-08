@@ -14,7 +14,7 @@ assert.ok(routes.some(route => route.url === '/hobby/' && route.source === 'page
 assert.ok(!(await stat('dist/about/hobby').catch(() => null)), 'Old Hobby route is absent');
 assert.ok(!(await stat('dist/pages').catch(() => null)), 'Authoring pages are not deployed');
 assert.ok(!(await stat('dist/tools').catch(() => null)), 'Development tools are not deployed');
-for (const file of ['index.html', 'app.js', 'cloud.js', 'model.js', 'style.css', 'icon.svg', 'robots.txt', 'assets/banks/tpbank.png', 'assets/banks/uob.svg', 'assets/banks/lio.svg', 'assets/banks/msb.svg']) {
+for (const file of ['index.html', 'app.js', 'cloud.js', 'model.js', 'style.css', 'icon.svg', 'apple-touch-icon.png', 'robots.txt', 'assets/banks/tpbank.png', 'assets/banks/uob.svg', 'assets/banks/lio.svg', 'assets/banks/msb.svg']) {
   assert.deepEqual(await readFile(join('dist/_debt', file)), await readFile(join('apps/debt', file)), `Debt file ${file} is part of the same production build`);
 }
 for (const file of ['.env.local', '.env.example', 'api', 'supabase', 'SUPABASE_SETUP.md', 'README.md', 'private']) assert.ok(!(await stat(join('dist/_debt', file)).catch(() => null)), `Debt build excludes ${file}`);

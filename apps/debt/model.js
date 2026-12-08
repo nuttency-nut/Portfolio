@@ -60,22 +60,18 @@ export function allocate(state, balances, index, { month, plannedRows } = {}) {
     const interest = override ? override.amount : systemInterest;
     const available = balances[i] + interest;
     const minimum = available === 0 ? 0 : Math.min(available, index === 0 && card.firstMinimum !== null ? card.firstMinimum : card.minRate === null ? card.fixedMinimum : Math.round(balances[i] * card.minRate / 100));
-    return { card, opening: balances[i], interest, systemInterest, overridden: !!override, minimum, planned: minimum, closing: available };
+    return { card, opening: balances[i], interest, systemInterest, overridden: !!override, minimum, planned: 0, closing: available };
   });
   const shortfall = Math.max(0, rows.reduce((sum, row) => sum + row.minimum, 0) - state.settings.monthlyBudget);
-  // An insufficient budget cannot satisfy all minimums. Keep the budget cap,
-  // reserve a proportional share for every card, and report the shortage.
-  if (shortfall) {
-    const minimumTotal = rows.reduce((sum, row) => sum + row.minimum, 0);
-    rows.forEach(row => { row.planned = Math.floor(row.minimum / minimumTotal * state.settings.monthlyBudget); });
-    let remainder = state.settings.monthlyBudget - rows.reduce((sum, row) => sum + row.planned, 0);
-    for (const row of [...rows].sort((a, b) => a.card.priority - b.card.priority)) {
-      if (remainder && row.planned < row.minimum) { row.planned++; remainder--; }
-    }
-    return { rows, shortfall };
+  const prioritized = [...rows].sort((a, b) => a.card.priority - b.card.priority);
+  let remaining = state.settings.monthlyBudget;
+  // Fund minimum payments in priority order, including when the budget is short.
+  for (const row of prioritized) {
+    row.planned = Math.min(remaining, row.minimum);
+    remaining -= row.planned;
   }
-  let remaining = Math.max(0, state.settings.monthlyBudget - rows.reduce((sum, row) => sum + row.planned, 0));
-  for (const row of [...rows].sort((a, b) => a.card.priority - b.card.priority)) { const extra = Math.min(remaining, row.closing - row.planned); row.planned += extra; remaining -= extra; }
+  // Only after funding every minimum, direct the surplus to priority cards.
+  for (const row of prioritized) { const extra = Math.min(remaining, row.closing - row.planned); row.planned += extra; remaining -= extra; }
   return { rows, shortfall };
 }
 export function schedule(state, { today = dateKey(), baseline = false } = {}) {
