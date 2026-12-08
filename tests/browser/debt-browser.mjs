@@ -19,7 +19,11 @@ try {
     assert.equal(await page.locator('aside, nav').count(), 0);
     assert.equal(await page.locator('.editor-row, #cell-editor').count(), 0, 'Inline save/cancel bar is removed');
     const dimensions = await page.locator('.debt-sheet thead th').evaluateAll(headers => headers.slice(2).map(h => h.getBoundingClientRect().width));
-    assert.ok(Math.max(...dimensions) - Math.min(...dimensions) <= 1, 'All four money columns have equal widths');
+    if (width > 700) assert.ok(Math.max(...dimensions) - Math.min(...dimensions) <= 1, 'All four desktop money columns have equal widths');
+    else {
+      assert.equal(await page.locator('.mobile-metrics button[aria-pressed=true]').textContent(), 'Khoản trả');
+      assert.equal(await page.locator('.debt-sheet thead th:visible').count(), 3, 'Mobile shows month, period and the selected metric');
+    }
     assert.equal(await page.locator('.debt-sheet thead th').nth(1).evaluate(el => getComputedStyle(el).textAlign), 'center');
     assert.deepEqual(await page.locator('.debt-sheet thead th').allTextContents(), ['Tháng', 'Kỳ', 'Đầu kỳ', 'Lãi', 'Khoản trả', 'Cuối kỳ']);
     const january = page.locator('tbody[data-month="2027-01"]');
@@ -59,6 +63,7 @@ try {
     assert.equal(await cell(january, 'actual').textContent(), '500.000');
     await january.locator('[data-expand]').click();
     const tpRow = january.locator('.card-row').first();
+    if (width <= 700) await page.locator('button[data-mobile-metric=interest]').click();
     await tpRow.locator('[data-cell=interest]').click();
     const systemInterest = await amountInput(page, 'tpbank').inputValue();
     await amountInput(page, 'tpbank').fill('12345');
@@ -68,6 +73,7 @@ try {
     await tpRow.locator('[data-restore]').click();
     assert.equal(await tpRow.locator('[data-cell=interest]').textContent(), money(parseAmount(systemInterest)));
     assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).baseline, KEY), baseline);
+    if (width <= 700) await page.locator('button[data-mobile-metric=actual]').click();
     await tpRow.locator('[data-cell=actual]').click();
     assert.equal(await page.locator('input.cell-input').count(), 1);
     await amountInput(page, 'tpbank').fill('999');
@@ -75,8 +81,11 @@ try {
     assert.equal(await cell(january, 'actual').textContent(), '500.000', 'Escape cancels an edit');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     if (width < 700) {
-      await page.locator('.table-wrap').evaluate(el => { el.scrollLeft = el.scrollWidth; });
-      assert.ok(await page.locator('.table-wrap').evaluate(el => el.scrollLeft > 0));
+      for (const metric of ['opening', 'interest', 'closing', 'actual']) {
+        await page.locator(`button[data-mobile-metric=${metric}]`).click();
+        assert.equal(await page.locator('.debt-sheet thead th:visible').count(), 3);
+        assert.ok(await page.locator('.table-wrap').evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Mobile ${metric} fits without horizontal scrolling`);
+      }
     }
     await page.locator('[data-settings]').click();
     for (const tab of ['general', 'tpbank', 'uob', 'lio', 'msb']) {

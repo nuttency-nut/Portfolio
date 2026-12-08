@@ -26,8 +26,10 @@ try {
   if (storageRevision) { state = normalizeState(JSON.parse(storageRevision)); hasData = true; }
 } catch { storageBroken = true; }
 const legacyState = hasData ? structuredClone(state) : null;
-let mode = 'loading', user = null, remoteRevision = 0, pendingMigration = false, bootError = '', saving = false;
-let selectedYear = 'all', editing = null, confirmAction = null, noticeTimer;
+let mode = 'loading', user = null, remoteRevision = 0, pendingMigration = false, bootError = '', saving = false, loadingData = false;
+let selectedYear = 'all', mobileMetric = 'actual', editing = null, confirmAction = null, noticeTimer;
+const mobileMetrics = { opening: 'Đầu kỳ', interest: 'Lãi', actual: 'Khoản trả', closing: 'Cuối kỳ' };
+const moneyColumns = ['opening', 'interest', 'payment', 'closing'];
 const pinnedMonths = new Set();
 const openMonths = new Set();
 const groupTimers = new WeakMap();
@@ -175,19 +177,27 @@ function ledger() {
   const months = data.months.filter(m => selectedYear === 'all' || m.month.startsWith(selectedYear));
   const planError = data.baseline.minimumShortfall ? `Ngân sách ${money(state.settings.monthlyBudget)} không đủ khoản tối thiểu; thiếu tối đa ${money(data.baseline.minimumShortfall)} trong một kỳ.` : !data.baseline.paidOff && data.baseline.months.length ? 'Kế hoạch chưa tất toán trong giới hạn 600 kỳ.' : '';
   const planWarning = planError ? `<p class="inline-error" role="alert">${planError}</p>` : '';
-  return planWarning + `<div class="page-heading"><h1>Lịch trả thẻ tín dụng</h1></div><div class="ledger-toolbar"><label>Năm<select id="year-picker"><option value="all">Tất cả</option>${years.map(y => `<option value="${y}" ${selectedYear === y ? 'selected' : ''}>${y}</option>`).join('')}</select></label><span class="budget">${data.months.length} kỳ · Kế hoạch gốc ${money(state.settings.monthlyBudget)}/tháng</span></div><section class="panel ledger-panel"><div class="table-wrap" role="region" tabindex="0" aria-label="Bảng dư nợ theo tháng"><table class="debt-sheet"><colgroup><col class="month-col" /><col class="period-col" /><col class="money-col" /><col class="money-col" /><col class="money-col" /><col class="money-col" /></colgroup><thead><tr><th>Tháng</th><th>Kỳ</th><th class="num opening-column">Đầu kỳ</th><th class="num interest-column">Lãi</th><th class="num payment-column">Khoản trả</th><th class="num closing-column">Cuối kỳ</th></tr></thead>${months.map(monthRows).join('')}</table></div></section>`;
+  return planWarning + `<div class="page-heading"><h1>Lịch trả thẻ tín dụng</h1><div class="ledger-toolbar"><label><span class="year-label">Năm</span><select id="year-picker"><option value="all">Tất cả</option>${years.map(y => `<option value="${y}" ${selectedYear === y ? 'selected' : ''}>${y}</option>`).join('')}</select></label><span class="budget"><span class="budget-caption">${data.months.length} kỳ · Kế hoạch gốc</span> <span class="budget-amount">${money(state.settings.monthlyBudget)}/tháng</span></span></div></div><div class="mobile-metrics" role="group" aria-label="Chỉ số theo tháng">${Object.entries(mobileMetrics).map(([key, label]) => `<button type="button" data-mobile-metric="${key}" aria-pressed="${key === mobileMetric}">${label}</button>`).join('')}</div><section class="panel ledger-panel" data-mobile-metric="${mobileMetric}"><div class="table-wrap" role="region" tabindex="0" aria-label="Bảng dư nợ theo tháng"><table class="debt-sheet"><colgroup><col class="month-col" /><col class="period-col" />${moneyColumns.map(column => `<col class="money-col ${column}-column" />`).join('')}</colgroup><thead><tr><th>Tháng</th><th>Kỳ</th><th class="num opening-column">Đầu kỳ</th><th class="num interest-column">Lãi</th><th class="num payment-column">Khoản trả</th><th class="num closing-column">Cuối kỳ</th></tr></thead>${months.map(monthRows).join('')}</table></div></section>`;
 }
 function onboarding() {
   return `<section class="panel onboarding">${icon('cards')}<h1>Kế hoạch trả nợ</h1>${storageBroken ? '<p class="negative">Dữ liệu đã lưu không đọc được.</p>' : ''}<div class="actions"><button class="button" data-import>${icon('upload')}Nạp kế hoạch của em</button><button class="button secondary" data-settings>Tự thiết lập 4 thẻ</button></div></section>`;
+}
+function loadingSkeleton() {
+  const columns = ['', '', ...moneyColumns.map(column => `num ${column}-column`)];
+  const row = `<tr class="month-row">${columns.map((column, index) => `<td class="${column}"><span class="skeleton skeleton-value"></span>${index > 2 ? '<span class="skeleton skeleton-reference"></span>' : ''}</td>`).join('')}</tr>`;
+  return `<section class="loading-ledger" role="status" aria-label="Đang tải dữ liệu"><div aria-hidden="true" inert><div class="page-heading"><span class="skeleton skeleton-title"></span><div class="skeleton-toolbar"><span class="skeleton skeleton-year"></span><span class="skeleton skeleton-summary"></span></div></div><div class="mobile-metrics skeleton-metrics">${'<span class="skeleton"></span>'.repeat(4)}</div><div class="panel ledger-panel" data-mobile-metric="${mobileMetric}"><div class="table-wrap"><table class="debt-sheet skeleton-table"><colgroup><col class="month-col" /><col class="period-col" />${moneyColumns.map(column => `<col class="money-col ${column}-column" />`).join('')}</colgroup><thead><tr>${columns.map(column => `<th class="${column}"><span class="skeleton"></span></th>`).join('')}</tr></thead><tbody>${row.repeat(10)}</tbody></table></div></div></div></section>`;
 }
 function render({ resetScroll = false } = {}) {
   const unlocked = mode === 'local' || (mode === 'cloud' && user);
   document.title = unlocked ? 'Sổ trả nợ · Anh Duy' : 'Admin · Anh Duy';
   document.querySelector('[data-brand-name]').textContent = unlocked ? 'Sổ trả nợ' : 'Admin';
-  const ready = mode === 'local' || (mode === 'cloud' && user && !pendingMigration);
+  const ready = !loadingData && (mode === 'local' || (mode === 'cloud' && user && !pendingMigration));
   document.querySelector('.settings-trigger').hidden = !ready;
-  document.querySelector('[data-logout]').hidden = !(mode === 'cloud' && user);
-  if (mode === 'loading') { view.innerHTML = '<p class="connection-state" role="status">Đang tải…</p>'; return; }
+  document.querySelector('[data-logout]').hidden = !(mode === 'cloud' && user && !loadingData);
+  if (mode === 'loading' || loadingData) {
+    view.setAttribute('aria-busy', 'true'); view.innerHTML = loadingSkeleton(); return;
+  }
+  view.removeAttribute('aria-busy');
   if (mode === 'error') { view.innerHTML = `<section class="panel onboarding"><h1>Chưa kết nối được</h1><p class="negative" role="alert">${esc(bootError)}</p><button class="button" data-retry>Thử lại</button></section>`; return; }
   if (mode === 'cloud' && !user) {
     view.innerHTML = '<section class="panel auth-panel"><h1>Đăng nhập Admin</h1><form id="login-form"><label>Email<input name="email" type="email" autocomplete="username" required maxlength="254" /></label><label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required maxlength="1024" /></label><p id="login-error" class="inline-error" role="alert" hidden></p><button class="button" type="submit">Đăng nhập</button></form></section>';
@@ -369,6 +379,11 @@ document.addEventListener('click', async event => {
   if (editing && !event.target.closest('.cell-input') && !draggedFromCell && !await finishEdit()) { event.preventDefault(); return; }
   if (!button) return;
   try {
+    if (button.hasAttribute('data-mobile-metric') && Object.hasOwn(mobileMetrics, button.dataset.mobileMetric)) {
+      mobileMetric = button.dataset.mobileMetric;
+      view.querySelector('.ledger-panel').dataset.mobileMetric = mobileMetric;
+      view.querySelectorAll('.mobile-metrics button').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.mobileMetric === mobileMetric)));
+    }
     if (button.hasAttribute('data-retry')) await bootstrap();
     if (button.hasAttribute('data-migrate')) { await commit(legacyState); pendingMigration = false; render(); notify('Đã chuyển dữ liệu lên Supabase.'); }
     if (button.hasAttribute('data-new-plan')) { pendingMigration = false; state = emptyState(); hasData = false; render(); }
@@ -404,7 +419,10 @@ document.addEventListener('submit', async event => {
     event.preventDefault();
     const form = event.target, button = form.querySelector('button'), node = form.querySelector('#login-error');
     button.disabled = true; button.textContent = 'Đang đăng nhập…'; node.hidden = true;
-    try { await request('login', { method: 'POST', body: Object.fromEntries(new FormData(form)) }); await bootstrap(); }
+    try {
+      const session = await request('login', { method: 'POST', body: Object.fromEntries(new FormData(form)) });
+      await bootstrap(session);
+    }
     catch (error) { node.textContent = error.message; node.hidden = false; button.disabled = false; button.textContent = 'Đăng nhập'; }
     return;
   }
@@ -429,20 +447,29 @@ document.getElementById('import-file').addEventListener('change', async event =>
 });
 window.addEventListener('storage', event => { if (mode === 'local' && event.key === KEY) notify('Dữ liệu đã đổi ở tab khác. Tải lại trước khi lưu.', true); });
 
-async function bootstrap() {
-  mode = 'loading'; render();
+async function bootstrap(session = null) {
+  loadingData = Boolean(session?.user || user);
+  mode = session?.mode || 'loading'; user = session?.user || user; render();
   try {
-    const session = await request('session');
+    session ??= await request('session');
     if (!['local', 'cloud'].includes(session.mode)) throw Error('Phản hồi kết nối không hợp lệ.');
     mode = session.mode; user = session.user || null;
     if (mode === 'cloud' && user) {
+      loadingData = true; render();
       const remote = await request('state');
       remoteRevision = remote.revision;
       pendingMigration = remote.revision === 0 && legacyState !== null;
       state = remote.data ? normalizeState(remote.data) : emptyState(); hasData = remote.data !== null;
       storageBroken = false;
     }
+    loadingData = false;
     render();
-  } catch (error) { mode = 'error'; bootError = error.message; render(); }
+  } catch (error) {
+    loadingData = false;
+    if ([401, 403].includes(error.status)) {
+      mode = 'cloud'; user = null; state = emptyState(); hasData = false; pendingMigration = false;
+    } else { mode = 'error'; bootError = error.message; }
+    render();
+  }
 }
 await bootstrap();

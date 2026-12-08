@@ -39,12 +39,14 @@ h2 { font-size: 20px; margin-bottom: 0; font-weight: 650; }
 .negative { color: var(--red); }
 .panel { border: 1px solid var(--line); border-radius: 10px; background: white; }
 .ledger-panel { overflow: hidden; }
-.ledger-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 16px; }
+.page-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 20px; margin-bottom: 16px; }
+.page-heading h1 { margin: 0; }
+.ledger-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
 .ledger-toolbar label { display: flex; align-items: center; flex-direction: row; gap: 10px; margin: 0; }
 .ledger-toolbar select { width: 110px; min-height: 40px; font-size: 13px; }
-.ledger-toolbar .actions { margin-left: auto; }
 .budget { color: var(--muted); font-size: 12px; }
-.table-wrap { position: relative; isolation: isolate; overflow: auto; max-height: calc(100dvh - 194px); border-radius: 10px; }
+.mobile-metrics { display: none; }
+.table-wrap { position: relative; isolation: isolate; overflow: auto; max-height: calc(100dvh - 170px); border-radius: 10px; }
 .debt-sheet { width: 100%; min-width: 860px; border-collapse: separate; border-spacing: 0; font-size: 13px; table-layout: fixed; text-align: left; }
 .month-col { width: 116px; }
 .period-col { width: 44px; }
@@ -157,32 +159,55 @@ body:has(dialog[open]) { overflow: hidden; }
   .topbar { padding: 12px 16px; }
   main { padding: 20px 10px; }
   h1 { font-size: 21px; }
-  .ledger-toolbar { gap: 12px; }
-  .budget { flex: 1; font-size: 11px; }
-  .ledger-toolbar .actions { margin-left: 0; width: 100%; }
-  .ledger-toolbar .actions .button { flex: 1; }
-  .table-wrap { max-height: calc(100dvh - 206px); }
-  .debt-sheet { min-width: 980px; }
-  .month-col { width: 100px; }
-  .period-col { width: 40px; }
-  .debt-sheet .month-row > td:nth-child(2), .debt-sheet thead th:nth-child(2) { left: 100px; }
+  .page-heading { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+  .page-heading h1 { font-size: 20px; }
+  .ledger-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .ledger-toolbar label { flex: none; gap: 7px; }
+  .ledger-toolbar select { width: 92px; }
+  .year-label { font-size: 12px; }
+  .budget { display: grid; gap: 2px; text-align: right; min-width: 0; line-height: 1.4; }
+  .budget-caption { font-size: 12px; }
+  .budget-amount { font-size: 14px; font-weight: 650; color: var(--ink); white-space: nowrap; }
+  .mobile-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 4px; margin-bottom: 12px; border-radius: 8px; background: #e8ebee; }
+  .mobile-metrics button { min-width: 0; min-height: 44px; padding: 8px 4px; border: 0; border-radius: 5px; background: transparent; color: #48515a; font-size: 12px; font-weight: 550; transition: background-color .2s ease, color .2s ease; }
+  .mobile-metrics button[aria-pressed=true] { background: #252b32; color: white; }
+  .mobile-metrics button:active { background: #cbd2d9; color: var(--ink); }
+  .skeleton-metrics { min-height: 52px; align-items: center; gap: 12px; padding-inline: 12px; }
+  .skeleton-metrics .skeleton { height: 16px; }
+  .table-wrap { max-height: max(240px, calc(100dvh - 272px)); }
+  .debt-sheet { min-width: 0; }
+  .month-col { width: 92px; }
+  .period-col { width: 28px; }
+  .debt-sheet th { padding: 13px 8px; }
+  .debt-sheet td { padding-inline: 8px; }
+  .debt-sheet th:nth-child(2), .debt-sheet td.period { padding-inline: 2px; }
+  [data-mobile-metric] :is(.opening-column, .interest-column, .payment-column, .closing-column) { display: none; }
+  [data-mobile-metric=opening] .opening-column,
+  [data-mobile-metric=interest] .interest-column,
+  [data-mobile-metric=actual] .payment-column,
+  [data-mobile-metric=closing] .closing-column { display: revert; }
+  .debt-sheet .month-row > td:nth-child(2), .debt-sheet thead th:nth-child(2) { left: 92px; }
   .debt-sheet .card-row > td:first-child .detail-inner { padding-inline: 8px; }
   .bank { gap: 6px; }
   .bank-mark { width: 48px; height: 27px; }
   .bank-mark img { width: 44px; height: 22px; }
   .bank strong { font-size: 11px; }
-  .cell-input { max-width: 140px; }
-  .expand-month { font-size: 12px; gap: 4px; }
+  .detail-inner { padding-inline: 8px; }
+  .reference { gap: 2px 6px; }
+  .cell-input { max-width: none; }
+  .expand-month { width: 100%; min-height: 44px; font-size: 12px; gap: 4px; }
+  .icon-button, .button, .ledger-toolbar select { min-height: 44px; }
+  .icon-button { min-width: 44px; }
   #settings-dialog { width: 100%; max-width: 100%; height: min(590px, calc(100dvh - 16px)); max-height: calc(100dvh - 16px); margin: auto 0 0; border-radius: 16px 16px 0 0; padding: 18px 16px; }
-  .settings-tabs button { font-size: 11px; min-height: 38px; }
+  .settings-tabs button { font-size: 11px; min-height: 44px; }
   .settings-content { padding-top: 18px; }
   .fields-grid { gap: 12px; }
   .fields-grid label { font-size: 11px; }
   .fields-grid input, .fields-grid select { font-size: 16px; }
-  .cell-value, .reset-interest { min-height: 40px; }
-  .card-row, .card-row:has(.reset-interest) { --detail-primary-height: 40px; }
-  .card-row:has(.cell-input) { --detail-primary-height: 42px; }
-  .cell-input { min-height: 42px; font-size: 16px; }
+  .cell-value, .reset-interest { min-height: 44px; }
+  .reset-interest { min-width: 40px; }
+  .card-row, .card-row:has(.reset-interest), .card-row:has(.cell-input) { --detail-primary-height: 44px; }
+  .cell-input { height: 44px; min-height: 44px; font-size: 16px; }
   .bank-subtabs { margin-bottom: 14px; }
   .onboarding { margin-top: 24px; padding: 24px; }
   .onboarding .actions { flex-direction: column; align-items: stretch; }
@@ -204,9 +229,28 @@ body:has(dialog[open]) { overflow: hidden; }
 
 .cell-input[aria-invalid=true] { border-color: var(--red); }
 .header-actions { display: flex; align-items: center; gap: 4px; }
-.connection-state { padding-block: 36px; color: var(--muted); }
 .auth-panel { width: min(100%, 400px); padding: 28px; margin: min(10vh, 80px) auto; }
 .auth-panel form { display: grid; gap: 18px; }
 .auth-panel .inline-error { margin: 0; }
 .auth-panel input { font-size: 16px; }
+.skeleton { position: relative; display: block; overflow: hidden; border-radius: 4px; background: #dce1e6; }
+.skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #ffffffa6, transparent); transform: translateX(-100%); animation: skeleton-shimmer 1.5s ease-in-out infinite; }
+@keyframes skeleton-shimmer { to { transform: translateX(100%); } }
+.skeleton-title { width: min(230px, 100%); height: 28px; }
+.skeleton-toolbar { display: flex; align-items: center; gap: 16px; }
+.skeleton-year { width: 110px; height: 40px; }
+.skeleton-summary { width: 196px; height: 16px; }
+.skeleton-table th .skeleton { width: 52px; max-width: 100%; height: 12px; margin-block: 2px; background: #616c77; }
+.skeleton-table th:nth-child(n+3) .skeleton { margin-left: auto; }
+.skeleton-table tbody td { height: 56px; }
+.skeleton-value { width: 72%; height: 16px; }
+.skeleton-table td.num .skeleton { margin-left: auto; }
+.skeleton-reference { width: 52%; height: 10px; margin-top: 5px; }
+.skeleton-table tbody tr:nth-child(even) .skeleton-value { width: 62%; }
+@media (max-width: 700px) {
+  .skeleton-title { height: 26px; width: min(210px, 100%); }
+  .skeleton-toolbar { justify-content: space-between; min-height: 44px; gap: 12px; }
+  .skeleton-year { width: 92px; height: 44px; flex: none; }
+  .skeleton-summary { width: 156px; max-width: 52%; height: 36px; }
+}
 [aria-busy=true] { cursor: progress; }
