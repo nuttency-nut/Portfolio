@@ -35,7 +35,7 @@
 .testimonial-card blockquote { flex: none; min-height: 3lh; margin: 0 0 16px; }
 .testimonial-card blockquote p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 0; }
 .testimonial-card figcaption { display: flex; align-items: center; gap: 14px; }
-.testimonial-card figcaption img { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: #e6edf9; }
+.testimonial-card figcaption > :is(img, .media-frame) { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: #e6edf9; }
 .testimonial-card figcaption div { min-width: 0; }
 .testimonial-card strong { display: block; font-size: 16px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .testimonial-card figcaption span { display: block; color: #52627a; font-size: 13px; }
@@ -50,7 +50,7 @@
   .testimonials-heading h2 { font-size: 28px; }
   .testimonials-group { gap: 16px; padding-right: 16px; }
   .testimonial-card { flex-basis: min(320px, calc(100vw - 40px)); width: min(320px, calc(100vw - 40px)); padding: 20px; }
-  .testimonial-card figcaption img { width: 48px; height: 48px; }
+  .testimonial-card figcaption > :is(img, .media-frame) { width: 48px; height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .testimonials.is-ready .testimonials-window { overflow-x: auto; touch-action: auto; }

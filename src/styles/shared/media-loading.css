@@ -1,0 +1,22 @@
+/* Same pastel shimmer and decoded-image reveal as the Project gallery. */
+:where(.media-frame) { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; isolation: isolate; }
+.media-frame > :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: inherit; opacity: 1; transition: opacity .25s ease; }
+.media-frame[data-media-state="loading"] > :is(img, video),
+.media-frame[data-media-state="error"] > :is(img, video) { opacity: 0; }
+.media-skeleton, .media-error { position: absolute; inset: 0; pointer-events: none; visibility: hidden; opacity: 0; background: #e7edf8; }
+.media-skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 55%), transparent); transform: translateX(-100%); }
+.media-frame[data-media-state="loading"] > .media-skeleton { visibility: visible; opacity: 1; }
+.media-frame[data-media-state="loading"].is-media-visible > .media-skeleton::after { animation: media-shimmer 1.35s linear infinite; }
+.media-frame > .media-error { display: grid; place-items: center; color: #7385a1; }
+.media-error svg { width: min(24px, 55%); height: min(24px, 55%); }
+.media-frame[data-media-state="error"] > .media-error { visibility: visible; opacity: 1; }
+.scroll-story-company-logo.media-frame > img { object-fit: contain; }
+.background-art.media-frame > img { object-fit: fill; }
+.portfolio-background .icon > .media-frame { border-radius: 24%; }
+.work-timeline-photo > .media-frame { border-radius: 6px; }
+.work-timeline-photo-preview > .media-frame { height: auto; aspect-ratio: 1; border-radius: 8px; }
+@keyframes media-shimmer { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .media-frame > :is(img, video) { transition: none; }
+  .media-frame[data-media-state="loading"].is-media-visible > .media-skeleton::after { animation: none; }
+}

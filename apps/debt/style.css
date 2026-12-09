@@ -99,7 +99,11 @@ h2 { font-size: 20px; margin-bottom: 0; font-weight: 650; }
 .cell-value:hover { box-shadow: inset 0 -1px #888; }
 .reference { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 2px 8px; font-size: 11px; line-height: 1.4; color: #5c6772; font-weight: 400; }
 .difference { display: inline-flex; align-items: center; gap: 3px; color: var(--ink); font-weight: 550; white-space: nowrap; }
+.difference.positive { color: var(--green); }
+.difference.negative { color: var(--red); }
 .difference .icon { width: 13px; height: 13px; }
+.current-month-star { position: absolute; top: 3px; right: 3px; color: #946513; pointer-events: none; }
+.current-month-star .icon { width: 12px; height: 12px; fill: currentColor; stroke-width: 1; }
 .closing-value { font-weight: 600; }
 .reset-interest { display: inline-grid; place-items: center; min-width: 28px; min-height: 32px; padding: 4px; border: 0; border-radius: 4px; background: #eceef0; color: var(--muted); }
 .reset-interest:hover { background: #dedfe1; }

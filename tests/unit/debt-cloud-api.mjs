@@ -87,12 +87,15 @@ try {
   assert.equal((await change(fixture, 0, { 'Content-Type': 'text/plain' })).status, 415);
   assert.equal((await change({ invalid: true }, 0)).status, 400);
   assert.equal((await change(fixture, -1)).status, 400);
+  assert.equal((await change({ ...fixture, openingAdditions: [{ month: fixture.settings.startMonth, cardId: fixture.cards[0].id, amount: 1 }] }, 0)).status, 400, 'API rejects first-period additions');
+  fixture.openingAdditions = [{ month: '2027-02', cardId: fixture.cards[0].id, amount: 1000000 }];
   assert.equal((await send('state', { method: 'PUT', body: '{', headers: { Cookie: cookie } })).status, 400);
   assert.equal((await send('state', { method: 'PUT', body: 'x'.repeat(3_000_001), headers: { Cookie: cookie } })).status, 413);
   assert.equal((await change(fixture, 0)).body.revision, 1);
   assert.equal((await change(fixture, 0)).status, 409, 'Two first-time writers cannot overwrite each other');
   const loaded = await send('state', { headers: { Cookie: cookie } });
   assert.equal(loaded.body.data.cards[0].balance, 10000000);
+  assert.deepEqual(loaded.body.data.openingAdditions, fixture.openingAdditions, 'Additional spending survives the database round trip');
   assert.equal(loaded.body.revision, 1);
   fixture.settings.monthlyBudget = 9000000;
   assert.equal((await change(fixture, 1)).body.revision, 2);

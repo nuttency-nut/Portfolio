@@ -30,11 +30,12 @@ export function validateState(state) {
   if (new Set(state.cards.map(c => c.priority)).size !== 4) throw Error('Thứ tự ưu tiên cần là 1, 2, 3, 4 và không trùng nhau.');
   if (!Array.isArray(state.payments) || state.payments.length > 50000 || new Set(state.payments.map(p => p.id)).size !== state.payments.length) throw Error('Lịch sử thanh toán không hợp lệ.');
   for (const p of state.payments) if (typeof p.id !== 'string' || p.id.length > 80 || !state.cards.some(c => c.id === p.cardId) || !isDate(p.date) || p.date.slice(0, 7) < state.settings.startMonth || !integer(p.amount, 1) || typeof p.note !== 'string' || p.note.length > 250) throw Error('Khoản thanh toán không hợp lệ.');
-  for (const field of ['actualOverrides', 'interestOverrides']) {
+  for (const field of ['actualOverrides', 'interestOverrides', 'openingAdditions']) {
     const entries = state[field];
     if (entries === undefined) continue;
     if (!Array.isArray(entries) || entries.length > 50000 || new Set(entries.map(e => `${e.month}:${e.cardId}`)).size !== entries.length) throw Error('Điều chỉnh theo kỳ không hợp lệ.');
     for (const entry of entries) if (!isMonth(entry.month) || entry.month < state.settings.startMonth || !state.cards.some(c => c.id === entry.cardId) || !integer(entry.amount)) throw Error('Số tiền điều chỉnh không hợp lệ.');
+    if (field === 'openingAdditions' && entries.some(entry => entry.month === state.settings.startMonth)) throw Error('Chi tiêu thêm chỉ áp dụng từ kỳ 2.');
   }
   if (state.baseline !== undefined) {
     validateState({ version: 1, settings: state.baseline?.settings, cards: state.baseline?.cards, payments: [] });
@@ -46,7 +47,7 @@ export const captureBaseline = state => ({ settings: structuredClone(state.setti
 export function normalizeState(state) {
   validateState(state);
   const baseline = state.baseline ?? captureBaseline(state);
-  return { ...state, actualOverrides: state.actualOverrides ?? [], interestOverrides: state.interestOverrides ?? [], baseline: { ...baseline, settings: { ...baseline.settings, monthlyBudget: state.settings.monthlyBudget } } };
+  return { ...state, actualOverrides: state.actualOverrides ?? [], interestOverrides: state.interestOverrides ?? [], openingAdditions: state.openingAdditions ?? [], baseline: { ...baseline, settings: { ...baseline.settings, monthlyBudget: state.settings.monthlyBudget } } };
 }
 export function paidFor(state, month, cardId) {
   if (!cardId) return state.cards.reduce((sum, card) => sum + paidFor(state, month, card.id), 0);
@@ -99,21 +100,44 @@ export function schedule(state, { today = dateKey(), baseline = false } = {}) {
 export function dueDate(month, day) { if (!day) return null; const [y, m] = month.split('-').map(Number); return `${month}-${String(Math.min(day, new Date(y, m, 0).getDate())).padStart(2, '0')}`; }
 
 export function originalPlan(state) {
-  const plan = state.baseline ?? captureBaseline(state);
-  const result = schedule({ version: 1, ...plan, settings: { ...plan.settings, monthlyBudget: state.settings.monthlyBudget }, payments: [] }, { baseline: true });
-  return { ...result, minimumShortfall: Math.max(0, ...result.months.map(month => month.shortfall)) };
+  return buildSchedules(state).baseline;
 }
 // Actual ledger: never substitute a planned payment for a recorded payment.
 export function actualSchedule(state) {
-  const baseline = originalPlan(state);
-  const count = baseline.months.length;
+  return buildSchedules(state);
+}
+function buildSchedules(state) {
+  const snapshot = state.baseline ?? captureBaseline(state);
+  const planState = { settings: { ...snapshot.settings, monthlyBudget: state.settings.monthlyBudget }, cards: state.cards.map(card => snapshot.cards.find(saved => saved.id === card.id)) };
+  let planBalances = planState.cards.map(card => card.balance);
   let balances = state.cards.map(c => c.balance);
-  const months = [];
-  for (let index = 0; index < count; index++) {
+  const additions = state.openingAdditions ?? [];
+  const lastAddition = additions.reduce((last, entry) => entry.amount > 0 && entry.month > last ? entry.month : last, '');
+  const changedFirstOpening = state.cards.some((card, i) => card.balance !== planBalances[i]);
+  const months = [], plannedMonths = [];
+  let replanned = false;
+  for (let index = 0; index < 600; index++) {
     const month = addMonth(state.settings.startMonth, index);
-    const original = baseline.months.find(m => m.month === month);
-    const { rows, shortfall } = allocate(state, balances, index, { month, plannedRows: original?.rows });
-    for (const row of rows) {
+    const added = state.cards.map(card => index > 0 ? additions.find(entry => entry.month === month && entry.cardId === card.id)?.amount ?? 0 : 0);
+    const openings = balances.map((balance, i) => balance + added[i]);
+    // Re-anchor the remaining plan to the actual opening when the opening is edited.
+    if ((index === 0 && changedFirstOpening) || added.some(amount => amount > 0)) {
+      planBalances = [...openings]; replanned = true;
+    }
+    if (!planBalances.some(amount => amount > 0) && month > lastAddition) break;
+    const planned = allocate(replanned ? state : planState, planBalances, index);
+    for (const row of planned.rows) {
+      row.actual = 0; row.applied = row.planned; row.credit = 0;
+      row.closing = Math.max(0, row.opening + row.interest - row.planned);
+    }
+    const planSum = field => planned.rows.reduce((total, row) => total + row[field], 0);
+    const original = { month, rows: planned.rows, shortfall: planned.shortfall, totalPaid: planSum('planned'), totalInterest: planSum('interest'), totalCredit: 0, totalBalance: planSum('closing') };
+    plannedMonths.push(original);
+    // Preserve earlier periods; after an opening edit, calculate interest on actual debt.
+    const { rows, shortfall } = allocate(state, openings, index, { month, plannedRows: replanned ? undefined : planned.rows });
+    for (const [i, row] of rows.entries()) {
+      row.carriedOpening = balances[i];
+      row.openingAddition = added[i];
       row.actual = paidFor(state, month, row.card.id);
       row.credit = Math.max(0, row.actual - row.opening - row.interest);
       row.closing = Math.max(0, row.opening + row.interest - row.actual);
@@ -123,9 +147,16 @@ export function actualSchedule(state) {
       row.originalClosing = reference?.closing ?? null;
     }
     const sum = field => rows.reduce((value, row) => value + row[field], 0);
-    months.push({ month, index: index + 1, rows, shortfall, totalOpening: sum('opening'), totalInterest: sum('interest'), totalActual: sum('actual'), totalBalance: sum('closing'), totalCredit: sum('credit'), originalPlanned: original ? original.rows.reduce((value, row) => value + row.planned, 0) : null, originalInterest: original?.totalInterest ?? null, originalClosing: original?.totalBalance ?? null });
+    months.push({ month, index: index + 1, rows, shortfall, totalOpening: sum('opening'), totalOpeningAddition: sum('openingAddition'), totalInterest: sum('interest'), totalActual: sum('actual'), totalBalance: sum('closing'), totalCredit: sum('credit'), originalPlanned: original ? original.rows.reduce((value, row) => value + row.planned, 0) : null, originalInterest: original?.totalInterest ?? null, originalClosing: original?.totalBalance ?? null });
     balances = rows.map(row => row.closing);
+    planBalances = planned.rows.map(row => row.closing);
     if (balances.some(n => !Number.isSafeInteger(n) || n > 1e15)) break;
   }
+  const baseline = {
+    months: plannedMonths,
+    paidOff: plannedMonths.length > 0 && plannedMonths.at(-1).totalBalance === 0 && plannedMonths.at(-1).month >= lastAddition,
+    interest: plannedMonths.reduce((total, month) => total + month.totalInterest, 0),
+    minimumShortfall: Math.max(0, ...plannedMonths.map(month => month.shortfall))
+  };
   return { months, baseline };
 }

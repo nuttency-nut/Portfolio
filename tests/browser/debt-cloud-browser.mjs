@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium, browserExecutable, capture } from '../helpers/browser.mjs';
-import { emptyState, normalizeState, KEY } from '../../apps/debt/model.js';
+import { emptyState, normalizeState, actualSchedule, money, KEY } from '../../apps/debt/model.js';
 
 const browser = await chromium.launch({ executablePath: browserExecutable, headless: true });
 const origin = process.env.DEBT_URL || 'http://127.0.0.1:4189/';
@@ -100,9 +100,20 @@ try {
   await page.locator('#confirm-yes').click();
   await page.waitForFunction(() => !document.getElementById('settings-dialog').open);
   assert.equal(remote.data.settings.monthlyBudget, 9000000);
+  const spendingMonth = page.locator('tbody[data-month="2027-02"]');
+  await spendingMonth.locator('[data-expand]').click();
+  await spendingMonth.locator('.card-row').first().locator('[data-cell=opening]').click();
+  await page.locator('.cell-input').fill('1500000');
+  await page.locator('.cell-input').press('Enter');
+  await page.waitForFunction(() => !document.querySelector('.cell-input'));
+  assert.deepEqual(remote.data.openingAdditions, [{ month: '2027-02', cardId: 'tpbank', amount: 1500000 }]);
   const other = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }); await mock(other);
   await other.goto(origin); await login(other); await other.locator('.debt-sheet:not(.skeleton-table)').waitFor();
   assert.match(await other.locator('.budget').textContent(), /9\.000\.000/);
+  await other.locator('button[data-mobile-metric=opening]').click();
+  await other.locator('tbody[data-month="2027-02"] [data-expand]').click();
+  assert.equal(await other.locator('tbody[data-month="2027-02"] .card-row').first().locator('[data-cell=opening]').textContent(), money(actualSchedule(remote.data).months[1].rows[0].opening), 'Another device loads the added spending');
+  await other.locator('button[data-mobile-metric=actual]').click();
   const group = page.locator('tbody[data-month="2027-01"]');
   await group.locator('[data-expand]').click();
   await group.locator('.card-row').nth(3).locator('[data-cell=actual]').click();

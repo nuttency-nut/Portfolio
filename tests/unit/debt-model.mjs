@@ -56,6 +56,7 @@ assert.equal(addMonth('2027-12'), '2028-01');
 const migrated = normalizeState(structuredClone(state));
 assert.deepEqual(migrated.actualOverrides, []);
 assert.deepEqual(migrated.interestOverrides, []);
+assert.deepEqual(migrated.openingAdditions, [], 'Existing saved records do not require migration');
 assert.equal(migrated.baseline.settings.monthlyBudget, 7000000);
 const immutablePlan = JSON.stringify(originalPlan(migrated));
 const fixedPlan = originalPlan(migrated);
@@ -96,6 +97,43 @@ for (let index = 1; index < unrecorded.months.length; index++) {
   assert.equal(unrecorded.months[index].originalInterest, fixedPlan.months[index].totalInterest);
 }
 const edited = structuredClone(migrated);
+const spending = structuredClone(migrated);
+spending.openingAdditions = [
+  { month: '2027-02', cardId: 'tpbank', amount: 1000000 },
+  { month: '2027-02', cardId: 'msb', amount: 500000 },
+  { month: '2027-03', cardId: 'tpbank', amount: 2000000 }
+];
+validateState(spending);
+const spent = actualSchedule(spending);
+assert.equal(spent.months[1].rows[0].opening, spent.months[0].rows[0].closing + 1000000);
+assert.equal(spent.months[1].rows[0].carriedOpening, spent.months[0].rows[0].closing);
+assert.equal(spent.months[1].totalOpeningAddition, 1500000);
+assert.equal(spent.months[1].totalOpening, spent.months[0].totalBalance + 1500000);
+assert.equal(spent.months[2].rows[0].opening, spent.months[1].rows[0].closing + 2000000);
+assert.equal(spent.months[3].rows[0].opening, spent.months[2].rows[0].closing, 'An addition is carried forward, never reapplied in later periods');
+assert.deepEqual(spent.months[0], unrecorded.months[0], 'An opening edit does not change preceding periods');
+for (const month of spent.months.slice(1)) {
+  for (const row of month.rows) assert.equal(row.interest, Math.round(row.opening * row.card.rateValue / 100 / (row.card.rateType === 'yearly' ? 12 : 1)), 'After an opening edit, interest follows actual opening debt');
+}
+const spendingPlan = originalPlan(spending);
+assert.deepEqual(spendingPlan.months[0], fixedPlan.months[0]);
+assert.deepEqual(spendingPlan.months[1].rows.map(row => row.opening), spent.months[1].rows.map(row => row.opening), 'Revised allocation starts from actual debt, not the old planned balance');
+assert.ok(spent.months.length > unrecorded.months.length, 'New debt can extend the payoff horizon');
+assert.ok(spendingPlan.paidOff);
+assert.equal(spendingPlan.months.at(-1).totalBalance, 0);
+assert.ok(spendingPlan.months.every(month => month.totalPaid <= spending.settings.monthlyBudget));
+assert.equal(spent.months[1].rows[0].systemInterest, 1179360);
+spending.interestOverrides.push({ month: '2027-02', cardId: 'tpbank', amount: 12345 }, { month: '2027-03', cardId: 'msb', amount: 0 });
+const manualSpending = actualSchedule(spending);
+assert.equal(manualSpending.months[1].rows[0].interest, 12345, 'Replanning retains a manually entered interest amount');
+assert.equal(manualSpending.months[1].rows[0].systemInterest, 1179360, 'Reset targets the new calculated interest');
+assert.equal(manualSpending.months[2].rows[3].interest, 0, 'Explicit zero interest survives recalculation');
+spending.interestOverrides = [];
+spending.actualOverrides.push({ month: '2027-01', cardId: 'tpbank', amount: 9000000 });
+const repaidAndSpent = actualSchedule(spending);
+assert.equal(repaidAndSpent.months[1].rows[0].opening, spent.months[1].rows[0].opening - 9000000, 'Editing the preceding payment updates the carry-forward while retaining the addition');
+spending.openingAdditions = spending.openingAdditions.filter(entry => entry.month !== '2027-02');
+assert.equal(actualSchedule(spending).months[1].totalOpening, actualSchedule(spending).months[0].totalBalance, 'Reset restores exactly the preceding actual closing balance');
 edited.payments.push(payment);
 edited.actualOverrides = [{ month: '2027-01', cardId: 'msb', amount: 3000000 }];
 edited.interestOverrides = [{ month: '2027-01', cardId: 'tpbank', amount: 12345 }];
@@ -122,8 +160,39 @@ assert.equal(newBudget.months[1].rows[0].interest, originalPlan(edited).months[1
 assert.equal(newBudget.months[0].rows[3].interest, 0, 'Explicit zero remains a manual override when budget changes');
 edited.settings.monthlyBudget = 7000000;
 edited.cards[0].balance = 45000000;
-assert.equal(JSON.stringify(originalPlan(edited)), immutablePlan, 'Changing current settings also preserves the frozen baseline');
+assert.equal(originalPlan(edited).months[0].rows[0].opening, 45000000, 'Editing period 1 opening also recalculates its plan');
+assert.equal(actualSchedule(edited).months[0].rows[0].systemInterest, 1260000);
+assert.equal(edited.baseline.cards[0].balance, 40000000, 'The original snapshot is retained separately');
+
+const simple = normalizeState(emptyState());
+simple.cards.forEach((card, index) => Object.assign(card, { balance: index ? 0 : 6000000, rateValue: 0, minRate: null, fixedMinimum: 0, firstMinimum: null }));
+simple.settings.monthlyBudget = 2000000;
+simple.baseline = { settings: structuredClone(simple.settings), cards: structuredClone(simple.cards) };
+assert.equal(originalPlan(simple).months.length, 3);
+simple.actualOverrides.push({ month: '2027-01', cardId: 'tpbank', amount: 2000000 });
+simple.openingAdditions.push({ month: '2027-02', cardId: 'tpbank', amount: 3000000 });
+const simplePlan = originalPlan(simple);
+assert.equal(simplePlan.months.length, 5);
+assert.equal(simplePlan.months[1].rows[0].opening, 7000000);
+assert.equal(simplePlan.months.at(-1).totalPaid, 1000000, 'The new final period pays only its remaining debt');
+for (const month of simplePlan.months.slice(1)) simple.actualOverrides.push({ month: month.month, cardId: 'tpbank', amount: month.totalPaid });
+simple.openingAdditions.push({ month: '2027-08', cardId: 'tpbank', amount: 2000000 });
+assert.equal(originalPlan(simple).months.length, 8, 'Future spending is included even after an earlier payoff');
+assert.equal(originalPlan(simple).months[5].totalBalance, 0);
+assert.equal(originalPlan(simple).months[7].totalPaid, 2000000);
+simple.settings.monthlyBudget = 1;
+const limited = originalPlan(simple);
+assert.equal(limited.months.length, 600);
+assert.equal(limited.paidOff, false, 'An infeasible revised plan reports the 600-period limit');
+const cleared = structuredClone(migrated);
+cleared.openingAdditions = [{ month: '2027-02', cardId: 'tpbank', amount: 0 }];
+assert.equal(JSON.stringify(originalPlan(cleared)), immutablePlan, 'Clearing the additions restores the original projection exactly');
 for (const bad of [
+  { ...migrated, openingAdditions: [{ month: '2027-01', cardId: 'tpbank', amount: 1 }] },
+  { ...migrated, openingAdditions: [{ month: '2027-02', cardId: 'tpbank', amount: -1 }] },
+  { ...migrated, openingAdditions: [{ month: '2027-02', cardId: 'tpbank', amount: 1.5 }] },
+  { ...migrated, openingAdditions: [{ month: '2027-02', cardId: 'missing', amount: 1 }] },
+  { ...migrated, openingAdditions: [{ month: '2027-02', cardId: 'tpbank', amount: 1 }, { month: '2027-02', cardId: 'tpbank', amount: 2 }] },
   { ...migrated, interestOverrides: [{ month: '2027-01', cardId: 'msb', amount: -1 }] },
   { ...migrated, actualOverrides: [{ month: '2026-12', cardId: 'msb', amount: 1 }] },
   { ...migrated, actualOverrides: [{ month: '2027-01', cardId: 'missing', amount: 1 }] },

@@ -10,6 +10,7 @@ const icons = {
   reset: '<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',
   trendUp: '<path d="m3 17 6-6 4 4 8-10m-7 0h7v7"/>',
   trendDown: '<path d="m3 7 6 6 4-4 8 10m-7 0h7v-7"/>',
+  star: '<path d="m12 2.5 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9Z"/>',
   loading: '<circle cx="12" cy="12" r="9" opacity=".25"/><path d="M12 3a9 9 0 0 1 9 9"/>'
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.cards}</svg>`;
@@ -148,27 +149,31 @@ function bank(card) {
 function comparison(actual, planned, month) {
   if (planned === null) return '';
   const difference = actual - planned;
-  const future = month > dateKey().slice(0, 7) && !state.payments.some(p => p.date.startsWith(month)) && !state.actualOverrides.some(e => e.month === month) && !state.interestOverrides.some(e => e.month === month);
+  const future = month > dateKey().slice(0, 7) && !state.payments.some(p => p.date.startsWith(month)) && !state.actualOverrides.some(e => e.month === month) && !state.interestOverrides.some(e => e.month === month) && !state.openingAdditions.some(e => e.month === month);
   const percent = planned > 0 ? `${difference > 0 ? '+' : '−'}${(Math.abs(difference) / planned * 100).toFixed(1)}%` : '—';
-  const delta = difference && !future ? `<span class="difference" title="Chênh lệch ${difference > 0 ? '+' : '−'}${money(Math.abs(difference))} so với kế hoạch" aria-label="${difference > 0 ? 'Tăng' : 'Giảm'} ${planned > 0 ? percent.replace(/^[+−]/, '') : money(Math.abs(difference))} so với kế hoạch${planned === 0 ? '; kế hoạch bằng 0, không tính phần trăm' : ''}">${icon(difference > 0 ? 'trendUp' : 'trendDown')}${percent}</span>` : '';
+  const delta = difference && !future ? `<span class="difference ${difference > 0 ? 'positive' : 'negative'}" title="Chênh lệch ${difference > 0 ? '+' : '−'}${money(Math.abs(difference))} so với kế hoạch" aria-label="${difference > 0 ? 'Tăng' : 'Giảm'} ${planned > 0 ? percent.replace(/^[+−]/, '') : money(Math.abs(difference))} so với kế hoạch${planned === 0 ? '; kế hoạch bằng 0, không tính phần trăm' : ''}">${icon(difference > 0 ? 'trendUp' : 'trendDown')}${percent}</span>` : '';
   return `<span class="reference">${delta}<span>Kế hoạch ${money(planned)}</span></span>`;
 }
 function editableCell(data, kind, row = null) {
-  const amount = row ? (kind === 'actual' ? row.actual : row.interest) : (kind === 'actual' ? data.totalActual : data.totalInterest);
-  const active = row && editing?.month === data.month && editing.kind === kind && (!editing.cardId || editing.cardId === row.card.id);
-  const label = `${kind === 'actual' ? 'Khoản trả' : 'Lãi'} ${monthText(data.month)}${row ? ' · ' + row.card.name : ''}`;
+  const opening = kind === 'opening';
+  const amount = opening ? (row ? row.opening : data.totalOpening) : row ? (kind === 'actual' ? row.actual : row.interest) : (kind === 'actual' ? data.totalActual : data.totalInterest);
+  const editable = row && (!opening || data.index > 1);
+  const active = editable && editing?.month === data.month && editing.kind === kind && editing.cardId === row.card.id;
+  const label = `${opening ? 'Chi tiêu thêm' : kind === 'actual' ? 'Khoản trả' : 'Lãi'} ${monthText(data.month)}${row ? ' · ' + row.card.name : ''}`;
   const overridden = kind === 'interest' && (row ? row.overridden : data.rows.some(r => r.overridden));
-  const color = amount ? kind === 'actual' ? 'positive' : 'negative' : '';
-  const input = !row ? `<span class="cell-total ${color}" data-total="${kind}">${money(amount)}</span>` : active ? `<input class="cell-input" name="${esc(row.card.id)}" aria-label="${esc(label)}" type="text" inputmode="numeric" data-money data-money-min="0" data-empty-zero value="${amountText(amount)}" />` : `<button class="cell-value ${color}" data-cell="${kind}" data-month="${data.month}" ${row ? `data-card="${esc(row.card.id)}"` : ''} aria-label="${esc('Nhập ' + label)}">${money(amount)}</button>`;
-  const reset = row && overridden ? `<button type="button" class="reset-interest" data-restore="${data.month}" ${row ? `data-card="${esc(row.card.id)}"` : ''} aria-label="Khôi phục lãi ${monthText(data.month)}${row ? ' · ' + esc(row.card.name) : ''}" title="Khôi phục lãi kế hoạch">${icon('undo')}</button>` : '';
-  const reference = comparison(amount, kind === 'actual' ? (row ? row.originalPlanned : data.originalPlanned) : (row ? row.originalInterest : data.originalInterest), data.month);
-  return `<td class="num ${kind === 'actual' ? 'payment-column' : 'interest-column'}"><div class="editable-value">${input}${reset}</div>${reference}</td>`;
+  const color = amount && !opening ? kind === 'actual' ? 'positive' : 'negative' : '';
+  const input = !editable ? `<span class="cell-total ${color}" data-total="${kind}">${money(amount)}</span>` : active ? `<input class="cell-input" name="${esc(row.card.id)}" aria-label="${esc(label)}" type="text" inputmode="numeric" data-money data-money-min="0" data-empty-zero value="${amountText(opening ? row.openingAddition : amount)}" />` : `<button class="cell-value ${color}" data-cell="${kind}" data-month="${data.month}" data-card="${esc(row.card.id)}" aria-label="${esc('Nhập ' + label)}">${money(amount)}</button>`;
+  const addition = opening ? (row ? row.openingAddition : data.totalOpeningAddition) : 0;
+  const reset = row && (overridden || addition > 0) ? `<button type="button" class="reset-interest" ${opening ? 'data-restore-opening' : 'data-restore'}="${data.month}" data-card="${esc(row.card.id)}" aria-label="${esc(opening ? 'Xóa chi tiêu thêm ' + monthText(data.month) + ' · ' + row.card.name : 'Khôi phục lãi ' + monthText(data.month) + ' · ' + row.card.name)}" title="${opening ? 'Về dư cuối kỳ trước' : 'Khôi phục lãi kế hoạch'}">${icon('undo')}</button>` : '';
+  const reference = opening ? (active || editable || addition > 0 ? `<span class="reference opening-reference">${active ? 'Chi tiêu thêm' : addition > 0 ? '+ ' + money(addition) + ' chi tiêu' : '+ Chi tiêu thêm'}</span>` : '') : comparison(amount, kind === 'actual' ? (row ? row.originalPlanned : data.originalPlanned) : (row ? row.originalInterest : data.originalInterest), data.month);
+  return `<td class="num ${opening ? 'opening-column' : kind === 'actual' ? 'payment-column' : 'interest-column'}"><div class="editable-value">${input}${reset}</div>${reference}</td>`;
 }
 function monthRows(data) {
+  const current = data.month === dateKey().slice(0, 7);
   const expanded = pinnedMonths.has(data.month) || openMonths.has(data.month) || editing?.month === data.month;
-  const children = data.rows.map((row, index) => `<tr class="card-row" style="--detail-order:${index}" ${expanded ? '' : 'hidden'}><td colspan="2">${bank(row.card)}</td><td class="num opening-column"><span>${money(row.opening)}</span></td>${editableCell(data, 'interest', row)}${editableCell(data, 'actual', row)}<td class="num closing-column ${row.closing ? 'negative' : 'positive'}"><span class="closing-value">${money(row.closing)}</span>${comparison(row.closing, row.originalClosing, data.month)}</td></tr>`).join('');
+  const children = data.rows.map((row, index) => `<tr class="card-row" style="--detail-order:${index}" ${expanded ? '' : 'hidden'}><td colspan="2">${bank(row.card)}</td>${editableCell(data, 'opening', row)}${editableCell(data, 'interest', row)}${editableCell(data, 'actual', row)}<td class="num closing-column ${row.closing ? 'negative' : 'positive'}"><span class="closing-value">${money(row.closing)}</span>${comparison(row.closing, row.originalClosing, data.month)}</td></tr>`).join('');
   const details = children.replace(/(<td\b[^>]*>)([\s\S]*?)<\/td>/g, '$1<div class="detail-clip"><div class="detail-content"><div class="detail-inner">$2</div></div></div></td>');
-  return `<tbody data-month="${data.month}" class="month-group ${expanded ? 'expanded' : ''}"><tr class="month-row"><td><button class="expand-month" data-expand="${data.month}" aria-expanded="${expanded}" aria-label="Chi tiết ${monthText(data.month)}">${icon('down')}<span>${monthText(data.month)}</span></button></td><td class="period">${data.index}</td><td class="num opening-column">${money(data.totalOpening)}</td>${editableCell(data, 'interest')}${editableCell(data, 'actual')}<td class="num closing-column ${data.totalBalance ? 'negative' : 'positive'}"><span class="closing-value">${money(data.totalBalance)}</span>${comparison(data.totalBalance, data.originalClosing, data.month)}</td></tr>${details}</tbody>`;
+  return `<tbody data-month="${data.month}" class="month-group ${expanded ? 'expanded' : ''}"><tr class="month-row"><td>${current ? `<span class="current-month-star" aria-hidden="true">${icon('star')}</span>` : ''}<button class="expand-month" data-expand="${data.month}" aria-expanded="${expanded}" ${current ? 'aria-current="date"' : ''} aria-label="Chi tiết ${monthText(data.month)}">${icon('down')}<span>${monthText(data.month)}</span></button></td><td class="period">${data.index}</td>${editableCell(data, 'opening')}${editableCell(data, 'interest')}${editableCell(data, 'actual')}<td class="num closing-column ${data.totalBalance ? 'negative' : 'positive'}"><span class="closing-value">${money(data.totalBalance)}</span>${comparison(data.totalBalance, data.originalClosing, data.month)}</td></tr>${details}</tbody>`;
 }
 function ledger() {
   const data = actualSchedule(state);
@@ -177,7 +182,7 @@ function ledger() {
   const months = data.months.filter(m => selectedYear === 'all' || m.month.startsWith(selectedYear));
   const planError = data.baseline.minimumShortfall ? `Ngân sách ${money(state.settings.monthlyBudget)} không đủ khoản tối thiểu; thiếu tối đa ${money(data.baseline.minimumShortfall)} trong một kỳ.` : !data.baseline.paidOff && data.baseline.months.length ? 'Kế hoạch chưa tất toán trong giới hạn 600 kỳ.' : '';
   const planWarning = planError ? `<p class="inline-error" role="alert">${planError}</p>` : '';
-  return planWarning + `<div class="page-heading"><h1>Lịch trả thẻ tín dụng</h1><div class="ledger-toolbar"><label><span class="year-label">Năm</span><select id="year-picker"><option value="all">Tất cả</option>${years.map(y => `<option value="${y}" ${selectedYear === y ? 'selected' : ''}>${y}</option>`).join('')}</select></label><span class="budget"><span class="budget-caption">${data.months.length} kỳ · Kế hoạch gốc</span> <span class="budget-amount">${money(state.settings.monthlyBudget)}/tháng</span></span></div></div><div class="mobile-metrics" role="group" aria-label="Chỉ số theo tháng">${Object.entries(mobileMetrics).map(([key, label]) => `<button type="button" data-mobile-metric="${key}" aria-pressed="${key === mobileMetric}">${label}</button>`).join('')}</div><section class="panel ledger-panel" data-mobile-metric="${mobileMetric}"><div class="table-wrap" role="region" tabindex="0" aria-label="Bảng dư nợ theo tháng"><table class="debt-sheet"><colgroup><col class="month-col" /><col class="period-col" />${moneyColumns.map(column => `<col class="money-col ${column}-column" />`).join('')}</colgroup><thead><tr><th>Tháng</th><th>Kỳ</th><th class="num opening-column">Đầu kỳ</th><th class="num interest-column">Lãi</th><th class="num payment-column">Khoản trả</th><th class="num closing-column">Cuối kỳ</th></tr></thead>${months.map(monthRows).join('')}</table></div></section>`;
+  return planWarning + `<div class="page-heading"><h1>Lịch trả thẻ tín dụng</h1><div class="ledger-toolbar"><label><span class="year-label">Năm</span><select id="year-picker"><option value="all">Tất cả</option>${years.map(y => `<option value="${y}" ${selectedYear === y ? 'selected' : ''}>${y}</option>`).join('')}</select></label><span class="budget"><span class="budget-caption">${data.months.length} kỳ · Kế hoạch</span> <span class="budget-amount">${money(state.settings.monthlyBudget)}/tháng</span></span></div></div><div class="mobile-metrics" role="group" aria-label="Chỉ số theo tháng">${Object.entries(mobileMetrics).map(([key, label]) => `<button type="button" data-mobile-metric="${key}" aria-pressed="${key === mobileMetric}">${label}</button>`).join('')}</div><section class="panel ledger-panel" data-mobile-metric="${mobileMetric}"><div class="table-wrap" role="region" tabindex="0" aria-label="Bảng dư nợ theo tháng"><table class="debt-sheet"><colgroup><col class="month-col" /><col class="period-col" />${moneyColumns.map(column => `<col class="money-col ${column}-column" />`).join('')}</colgroup><thead><tr><th>Tháng</th><th>Kỳ</th><th class="num opening-column">Đầu kỳ</th><th class="num interest-column">Lãi</th><th class="num payment-column">Khoản trả</th><th class="num closing-column">Cuối kỳ</th></tr></thead>${months.map(monthRows).join('')}</table></div></section>`;
 }
 function onboarding() {
   return `<section class="panel onboarding">${icon('cards')}<h1>Kế hoạch trả nợ</h1>${storageBroken ? '<p class="negative">Dữ liệu đã lưu không đọc được.</p>' : ''}<div class="actions"><button class="button" data-import>${icon('upload')}Nạp kế hoạch của em</button><button class="button secondary" data-settings>Tự thiết lập 4 thẻ</button></div></section>`;
@@ -246,21 +251,23 @@ function requestGroup(group, expanded) {
   else groupTimers.set(group, setTimeout(apply, expanded ? 110 : 220));
 }
 function startEdit(kind, month, cardId = null) {
-  if (!cardId) return;
+  if (!cardId || !['actual', 'interest', 'opening'].includes(kind)) return;
   if (editing) { document.querySelector('.cell-input')?.focus(); return; }
   const region = view.querySelector('.table-wrap');
   const position = { left: region.scrollLeft, top: region.scrollTop };
-  const row = actualSchedule(state).months.find(m => m.month === month).rows.find(r => r.card.id === cardId);
-  editing = { kind, month, cardId, original: kind === 'actual' ? row.actual : row.interest }; openMonths.add(month); render();
+  const period = actualSchedule(state).months.find(m => m.month === month);
+  const row = period?.rows.find(r => r.card.id === cardId);
+  if (!row || (kind === 'opening' && period.index === 1)) return;
+  editing = { kind, month, cardId, original: kind === 'opening' ? row.openingAddition : kind === 'actual' ? row.actual : row.interest }; openMonths.add(month); render();
   const nextRegion = view.querySelector('.table-wrap');
   nextRegion.scrollLeft = position.left; nextRegion.scrollTop = position.top;
   const input = view.querySelector('.cell-input'); input?.focus({ preventScroll: true }); input?.select();
 }
 async function saveCell(amount) {
-  const field = editing.kind === 'actual' ? 'actualOverrides' : 'interestOverrides';
+  const field = { actual: 'actualOverrides', interest: 'interestOverrides', opening: 'openingAdditions' }[editing.kind];
   const entry = { month: editing.month, cardId: editing.cardId, amount };
   const row = actualSchedule(state).months.find(m => m.month === editing.month).rows.find(r => r.card.id === editing.cardId);
-  const entries = field === 'interestOverrides' && amount === row.systemInterest ? [] : [entry];
+  const entries = (field === 'interestOverrides' && amount === row.systemInterest) || (field === 'openingAdditions' && amount === 0) ? [] : [entry];
   await commit({ ...state, [field]: [...state[field].filter(e => e.month !== editing.month || e.cardId !== editing.cardId), ...entries] });
   editing = null; render(); notify('Đã lưu.');
 }
@@ -323,7 +330,7 @@ function saveSettings(form) {
     }
   };
   if (hasData && values.rebase) confirm('Thay thế kế hoạch gốc bằng các cài đặt này?', save);
-  else if (state.payments.length || state.actualOverrides?.length || state.interestOverrides?.length) confirm('Tính lại các kỳ với cài đặt mới? Giữ nguyên số thực trả và lãi đã nhập.', save);
+  else if (state.payments.length || state.actualOverrides?.length || state.interestOverrides?.length || state.openingAdditions?.length) confirm('Tính lại các kỳ với cài đặt mới? Giữ nguyên các khoản thực tế đã nhập.', save);
   else return save();
 }
 
@@ -396,6 +403,10 @@ document.addEventListener('click', async event => {
     if (button.hasAttribute('data-bank-section')) setBankSection(button.closest('[data-settings-panel]'), button.dataset.bankSection);
     if (button.hasAttribute('data-expand')) { const month = button.dataset.expand, group = view.querySelector(`.month-group[data-month="${month}"]`); if (editing?.month === month) return; if (pinnedMonths.has(month)) { pinnedMonths.delete(month); expandGroup(group, false); } else { pinnedMonths.add(month); expandGroup(group, true); } }
     if (button.hasAttribute('data-cell')) startEdit(button.dataset.cell, button.dataset.month, button.dataset.card || null);
+    if (button.hasAttribute('data-restore-opening')) {
+      await commit({ ...state, openingAdditions: state.openingAdditions.filter(entry => entry.month !== button.dataset.restoreOpening || entry.cardId !== button.dataset.card) });
+      render(); notify('Đã xóa chi tiêu thêm.');
+    }
     if (button.hasAttribute('data-restore')) {
       if (editing) { document.querySelector('.cell-input')?.focus(); return; }
       await commit({ ...state, interestOverrides: state.interestOverrides.filter(e => e.month !== button.dataset.restore || (button.dataset.card && e.cardId !== button.dataset.card)) }); render(); notify('Đã khôi phục lãi hệ thống.');
